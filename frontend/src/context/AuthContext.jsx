@@ -122,12 +122,28 @@ export function AuthProvider({
   // LOGOUT
   // =====================================================
 
-  const logout = () => {
-    localStorage.removeItem(
-      "access_token"
-    );
-
-    setUser(null);
+  const logout = async () => {
+    try {
+      await api.post(
+        "/auth/logout",
+        null,
+        {
+          skipAuthRefresh: true,
+        }
+      );
+    }
+    catch (error) {
+      console.error(
+        "Unable to revoke session:",
+        error
+      );
+    }
+    finally {
+      localStorage.removeItem(
+        "access_token"
+      );
+      setUser(null);
+    }
   };
 
 

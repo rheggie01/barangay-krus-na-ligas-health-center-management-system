@@ -1,3 +1,4 @@
+from app.models.auth_session import AuthSession
 from app.models.association import (
     role_permissions,
     user_roles,

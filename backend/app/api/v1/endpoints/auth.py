@@ -1,3 +1,8 @@
+from datetime import datetime, timedelta, timezone
+from fastapi import Response
+from app.core.config import settings
+from app.models.auth_session import AuthSession
+from app.core.security import generate_refresh_token, hash_refresh_token
 from fastapi import (
     APIRouter,
     Depends,
@@ -35,6 +40,66 @@ from app.services.audit_log_service import (
 
 
 router = APIRouter()
+
+
+def _utcnow_naive() -> datetime:
+    return datetime.now(
+        timezone.utc
+    ).replace(tzinfo=None)
+
+
+def _refresh_cookie_path() -> str:
+    return f"{settings.API_V1_PREFIX.rstrip('/')}/auth"
+
+
+def _set_refresh_cookie(
+    response: Response,
+    raw_token: str,
+) -> None:
+    response.set_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        value=raw_token,
+        max_age=(
+            settings.REFRESH_SESSION_EXPIRE_HOURS
+            * 60
+            * 60
+        ),
+        httponly=True,
+        secure=settings.REFRESH_COOKIE_SECURE,
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+        path=_refresh_cookie_path(),
+    )
+
+
+def _delete_refresh_cookie(
+    response: Response,
+) -> None:
+    response.delete_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        httponly=True,
+        secure=settings.REFRESH_COOKIE_SECURE,
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+        path=_refresh_cookie_path(),
+    )
+
+
+def _get_session_from_cookie(
+    request: Request,
+    db: Session,
+) -> AuthSession | None:
+    raw_token = request.cookies.get(
+        settings.REFRESH_COOKIE_NAME
+    )
+
+    if not raw_token:
+        return None
+
+    return db.scalar(
+        select(AuthSession).where(
+            AuthSession.token_hash
+            == hash_refresh_token(raw_token)
+        )
+    )
 
 
 # =========================================================
@@ -245,13 +310,22 @@ def register(
 def login(
     credentials: LoginRequest,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
+    # -----------------------------------------------------
+    # AUTHENTICATE USER
+    # -----------------------------------------------------
+
     user = authenticate_user(
         db,
         credentials.username,
         credentials.password,
     )
+
+    # -----------------------------------------------------
+    # FAILED LOGIN
+    # -----------------------------------------------------
 
     if not user:
         create_audit_log(
@@ -260,11 +334,17 @@ def login(
             module="authentication",
             description=(
                 "Failed login attempt for "
-                f"username or email {credentials.username.strip()}."
+                f"username or email "
+                f"{credentials.username.strip()}."
             ),
             ip_address=get_request_ip(request),
         )
-        db.commit()
+
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
 
         raise HTTPException(
             status_code=
@@ -276,27 +356,167 @@ def login(
             ),
         )
 
+    # -----------------------------------------------------
+    # CREATE ACCESS TOKEN
+    # -----------------------------------------------------
 
-    access_token = (
-        create_access_token(
-            subject=str(user.id)
+    access_token = create_access_token(
+        subject=str(user.id)
+    )
+
+    # -----------------------------------------------------
+    # CREATE REFRESH SESSION
+    # -----------------------------------------------------
+
+    refresh_token = generate_refresh_token()
+    now = _utcnow_naive()
+
+    auth_session = AuthSession(
+        user_id=user.id,
+        token_hash=hash_refresh_token(
+            refresh_token
+        ),
+        expires_at=(
+            now
+            + timedelta(
+                hours=
+                    settings
+                    .REFRESH_SESSION_EXPIRE_HOURS
+            )
+        ),
+    )
+
+    # -----------------------------------------------------
+    # SAVE SESSION + AUDIT LOG
+    # -----------------------------------------------------
+
+    try:
+        db.add(auth_session)
+
+        create_audit_log(
+            db,
+            action="LOGIN_SUCCESS",
+            module="authentication",
+            user=user,
+            record_id=user.id,
+            description=(
+                "User signed in successfully."
+            ),
+            ip_address=get_request_ip(request),
         )
+
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    # -----------------------------------------------------
+    # SET HTTPONLY REFRESH COOKIE
+    # -----------------------------------------------------
+
+    _set_refresh_cookie(
+        response,
+        refresh_token,
     )
 
-    create_audit_log(
-        db,
-        action="LOGIN_SUCCESS",
-        module="authentication",
-        user=user,
-        record_id=user.id,
-        description="User signed in successfully.",
-        ip_address=get_request_ip(request),
-    )
-    db.commit()
+    # -----------------------------------------------------
+    # RESPONSE
+    # -----------------------------------------------------
 
     return TokenResponse(
         access_token=access_token,
     )
+
+
+# =========================================================
+# REFRESH ACCESS TOKEN
+# =========================================================
+
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+)
+def refresh_access_token(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    auth_session = _get_session_from_cookie(
+        request,
+        db,
+    )
+    now = _utcnow_naive()
+
+    if (
+        auth_session is None
+        or auth_session.revoked_at is not None
+        or auth_session.expires_at <= now
+    ):
+        _delete_refresh_cookie(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired. Please sign in again.",
+        )
+
+    user = db.scalar(
+        select(User).where(
+            User.id == auth_session.user_id
+        )
+    )
+
+    if (
+        user is None
+        or bool(getattr(user, "is_deleted", False))
+        or not bool(getattr(user, "is_active", True))
+        or getattr(user, "account_status", "ACTIVE") != "ACTIVE"
+    ):
+        auth_session.revoked_at = now
+        db.commit()
+        _delete_refresh_cookie(response)
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session is no longer valid.",
+        )
+
+    auth_session.last_used_at = now
+    db.commit()
+
+    return TokenResponse(
+        access_token=create_access_token(
+            subject=str(user.id)
+        )
+    )
+
+
+# =========================================================
+# LOGOUT
+# =========================================================
+
+@router.post("/logout")
+def logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    auth_session = _get_session_from_cookie(
+        request,
+        db,
+    )
+
+    if (
+        auth_session is not None
+        and auth_session.revoked_at is None
+    ):
+        auth_session.revoked_at = _utcnow_naive()
+        db.commit()
+
+    _delete_refresh_cookie(response)
+
+    return {
+        "message": "Logged out successfully."
+    }
 
 
 # =========================================================

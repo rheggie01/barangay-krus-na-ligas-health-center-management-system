@@ -28,7 +28,13 @@ class Settings(BaseSettings):
 
     # JWT settings
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
+    # Active users silently renew short-lived access tokens.
+    REFRESH_SESSION_EXPIRE_HOURS: int = 8
+    REFRESH_COOKIE_NAME: str = "knl_refresh_token"
+    REFRESH_COOKIE_SECURE: bool = False
+    REFRESH_COOKIE_SAMESITE: str = "lax"
 
     model_config = SettingsConfigDict(
         env_file=".env",

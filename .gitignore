@@ -27,6 +27,7 @@ backend/app/ml/artifacts/*
 # Local database backups and secrets
 database_backups/
 scripts/backup/backup-settings.local.json
+.phase1-backup/
 
 # Local deployment machine configuration and runtime state
 scripts/deployment/deployment-settings.local.json
