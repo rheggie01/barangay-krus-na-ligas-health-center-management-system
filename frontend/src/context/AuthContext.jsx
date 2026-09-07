@@ -12,6 +12,86 @@ const AuthContext =
   createContext(null);
 
 
+const CONSULTATION_DRAFT_KEY_PREFIX =
+  "knl_consultation_draft:";
+
+
+// =========================================================
+// CONSULTATION DRAFT HELPERS
+// =========================================================
+
+const hasUnsavedConsultationDraft =
+  () => {
+    try {
+      for (
+        let index = 0;
+        index < sessionStorage.length;
+        index += 1
+      ) {
+        const key =
+          sessionStorage.key(index);
+
+        if (
+          key?.startsWith(
+            CONSULTATION_DRAFT_KEY_PREFIX
+          )
+        ) {
+          return true;
+        }
+      }
+    }
+    catch (error) {
+      console.error(
+        "Unable to inspect consultation drafts:",
+        error
+      );
+    }
+
+    return false;
+  };
+
+
+const clearConsultationDrafts =
+  () => {
+    try {
+      const keysToRemove = [];
+
+      for (
+        let index = 0;
+        index < sessionStorage.length;
+        index += 1
+      ) {
+        const key =
+          sessionStorage.key(index);
+
+        if (
+          key?.startsWith(
+            CONSULTATION_DRAFT_KEY_PREFIX
+          )
+        ) {
+          keysToRemove.push(
+            key
+          );
+        }
+      }
+
+      keysToRemove.forEach(
+        (key) => {
+          sessionStorage.removeItem(
+            key
+          );
+        }
+      );
+    }
+    catch (error) {
+      console.error(
+        "Unable to clear consultation drafts:",
+        error
+      );
+    }
+  };
+
+
 export function AuthProvider({
   children,
 }) {
@@ -55,7 +135,8 @@ export function AuthProvider({
         response.data
       );
 
-    } catch (error) {
+    }
+    catch (error) {
       console.error(
         "Unable to load current user:",
         error
@@ -67,7 +148,8 @@ export function AuthProvider({
 
       setUser(null);
 
-    } finally {
+    }
+    finally {
       setLoading(false);
     }
   };
@@ -123,6 +205,22 @@ export function AuthProvider({
   // =====================================================
 
   const logout = async () => {
+    const hasDraft =
+      hasUnsavedConsultationDraft();
+
+
+    if (hasDraft) {
+      const confirmed =
+        window.confirm(
+          "You have an unsaved consultation draft. Logging out will discard it. Are you sure you want to log out?"
+        );
+
+      if (!confirmed) {
+        return false;
+      }
+    }
+
+
     try {
       await api.post(
         "/auth/logout",
@@ -139,11 +237,27 @@ export function AuthProvider({
       );
     }
     finally {
+      /*
+       * Manual logout intentionally clears consultation
+       * drafts so patient information is not left behind
+       * on a shared health-center workstation.
+       *
+       * Automatic session expiry does NOT call this
+       * function, so the consultation draft can still be
+       * restored after the user signs in again in the
+       * same browser tab.
+       */
+      clearConsultationDrafts();
+
       localStorage.removeItem(
         "access_token"
       );
+
       setUser(null);
     }
+
+
+    return true;
   };
 
 

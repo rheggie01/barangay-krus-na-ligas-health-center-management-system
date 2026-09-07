@@ -141,6 +141,44 @@ const EMPTY_FORM = {
 };
 
 
+const CONSULTATION_DRAFT_VERSION = 1;
+
+const CONSULTATION_DRAFT_MAX_AGE_MS =
+  8 * 60 * 60 * 1000;
+
+const CONSULTATION_DRAFT_KEY_PREFIX =
+  "knl_consultation_draft";
+
+
+const hasConsultationDraftData = (
+  data,
+  includePatient = true
+) => {
+  if (!data) {
+    return false;
+  }
+
+  return Object.entries(data).some(
+    ([key, value]) => {
+      if (
+        !includePatient &&
+        key === "patient_id"
+      ) {
+        return false;
+      }
+
+      if (Array.isArray(value)) {
+        return value.length > 0;
+      }
+
+      return String(
+        value ?? ""
+      ).trim() !== "";
+    }
+  );
+};
+
+
 function Consultations() {
   const navigate =
     useNavigate();
@@ -217,6 +255,26 @@ function Consultations() {
   ] = useState("");
 
 
+  const [
+    draftReady,
+    setDraftReady,
+  ] = useState(false);
+
+
+  const [
+    draftNotice,
+    setDraftNotice,
+  ] = useState("");
+
+
+  const draftStorageKey =
+    user?.id
+      ? (
+          `${CONSULTATION_DRAFT_KEY_PREFIX}:user:${user.id}`
+        )
+      : null;
+
+
   // =====================================================
   // HELPERS
   // =====================================================
@@ -256,6 +314,17 @@ function Consultations() {
   const clearMessages = () => {
     setError("");
     setSuccess("");
+  };
+
+
+  const clearStoredDraft = () => {
+    if (draftStorageKey) {
+      sessionStorage.removeItem(
+        draftStorageKey
+      );
+    }
+
+    setDraftNotice("");
   };
 
 
@@ -315,6 +384,249 @@ function Consultations() {
 
 
   // =====================================================
+  // CONSULTATION DRAFT
+  // =====================================================
+
+  useEffect(() => {
+    if (!draftStorageKey) {
+      setDraftReady(false);
+      return;
+    }
+
+    setDraftReady(false);
+
+    try {
+      const rawDraft =
+        sessionStorage.getItem(
+          draftStorageKey
+        );
+
+      if (!rawDraft) {
+        setFormData({
+          ...EMPTY_FORM,
+        });
+
+        setShowForm(false);
+
+        setPredictionResult(
+          null
+        );
+
+        setPredictionError(
+          ""
+        );
+
+        setDraftNotice("");
+        setDraftReady(true);
+        return;
+      }
+
+      const savedDraft =
+        JSON.parse(rawDraft);
+
+      const updatedAt =
+        Number(
+          savedDraft?.updated_at
+        );
+
+      const draftAge =
+        Date.now() - updatedAt;
+
+      const isValidDraft =
+        savedDraft?.version ===
+          CONSULTATION_DRAFT_VERSION &&
+        savedDraft?.user_id ===
+          Number(user?.id) &&
+        savedDraft?.form_data &&
+        Number.isFinite(updatedAt) &&
+        draftAge >= 0 &&
+        draftAge <=
+          CONSULTATION_DRAFT_MAX_AGE_MS;
+
+      if (!isValidDraft) {
+        sessionStorage.removeItem(
+          draftStorageKey
+        );
+
+        setFormData({
+          ...EMPTY_FORM,
+        });
+
+        setShowForm(false);
+
+        setDraftNotice("");
+        setDraftReady(true);
+        return;
+      }
+
+      const restoredForm = {
+        ...EMPTY_FORM,
+        ...savedDraft.form_data,
+        symptom_codes:
+          Array.isArray(
+            savedDraft
+              .form_data
+              .symptom_codes
+          )
+            ? savedDraft
+                .form_data
+                .symptom_codes
+            : [],
+      };
+
+      setFormData(
+        restoredForm
+      );
+
+      setPredictionResult(
+        null
+      );
+
+      setPredictionError(
+        ""
+      );
+
+      setShowForm(true);
+
+      setDraftNotice(
+        "Unsaved consultation draft restored for this signed-in user."
+      );
+
+    } catch (err) {
+      console.error(
+        "Unable to restore consultation draft:",
+        err
+      );
+
+      sessionStorage.removeItem(
+        draftStorageKey
+      );
+
+      setFormData({
+        ...EMPTY_FORM,
+      });
+
+      setShowForm(false);
+
+      setDraftNotice("");
+
+    } finally {
+      setDraftReady(true);
+    }
+  }, [
+    draftStorageKey,
+    user?.id,
+  ]);
+
+
+  useEffect(() => {
+    if (
+      !draftReady ||
+      !draftStorageKey ||
+      !user?.id
+    ) {
+      return undefined;
+    }
+
+    const saveTimer =
+      window.setTimeout(
+        () => {
+          try {
+            if (
+              !hasConsultationDraftData(
+                formData
+              )
+            ) {
+              sessionStorage.removeItem(
+                draftStorageKey
+              );
+
+              return;
+            }
+
+            sessionStorage.setItem(
+              draftStorageKey,
+              JSON.stringify({
+                version:
+                  CONSULTATION_DRAFT_VERSION,
+
+                user_id:
+                  Number(user.id),
+
+                patient_id:
+                  formData.patient_id
+                    ? Number(
+                        formData.patient_id
+                      )
+                    : null,
+
+                updated_at:
+                  Date.now(),
+
+                form_data:
+                  formData,
+              })
+            );
+
+          } catch (err) {
+            console.error(
+              "Unable to autosave consultation draft:",
+              err
+            );
+          }
+        },
+        400
+      );
+
+    return () => {
+      window.clearTimeout(
+        saveTimer
+      );
+    };
+  }, [
+    draftReady,
+    draftStorageKey,
+    formData,
+    user?.id,
+  ]);
+
+
+  useEffect(() => {
+    const handleBeforeUnload = (
+      event
+    ) => {
+      if (
+        !showForm ||
+        !hasConsultationDraftData(
+          formData
+        )
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+
+      event.returnValue = "";
+    };
+
+    window.addEventListener(
+      "beforeunload",
+      handleBeforeUnload
+    );
+
+    return () => {
+      window.removeEventListener(
+        "beforeunload",
+        handleBeforeUnload
+      );
+    };
+  }, [
+    formData,
+    showForm,
+  ]);
+
+
+  // =====================================================
   // FORM EVENTS
   // =====================================================
 
@@ -325,6 +637,44 @@ function Consultations() {
       name,
       value,
     } = event.target;
+
+
+    if (
+      name === "patient_id" &&
+      formData.patient_id &&
+      value !==
+        formData.patient_id &&
+      hasConsultationDraftData(
+        formData,
+        false
+      )
+    ) {
+      const confirmed =
+        window.confirm(
+          "Changing the patient will clear the current unsaved consultation to prevent mixing records. Continue?"
+        );
+
+      if (!confirmed) {
+        return;
+      }
+
+      clearStoredDraft();
+
+      setFormData({
+        ...EMPTY_FORM,
+        patient_id: value,
+      });
+
+      setPredictionResult(
+        null
+      );
+
+      setPredictionError(
+        ""
+      );
+
+      return;
+    }
 
 
     setFormData(
@@ -526,10 +876,41 @@ function Consultations() {
     };
 
 
+  const discardConsultationDraft =
+    () => {
+      if (
+        hasConsultationDraftData(
+          formData
+        )
+      ) {
+        const confirmed =
+          window.confirm(
+            "Discard this unsaved consultation draft?"
+          );
+
+        if (!confirmed) {
+          return false;
+        }
+      }
+
+      clearStoredDraft();
+      resetForm();
+
+      setShowForm(false);
+
+      clearMessages();
+
+      return true;
+    };
+
+
   const toggleForm = () => {
-    setShowForm(
-      (current) => !current
-    );
+    if (showForm) {
+      discardConsultationDraft();
+      return;
+    }
+
+    setShowForm(true);
 
     clearMessages();
   };
@@ -655,6 +1036,8 @@ function Consultations() {
           formData.patient_id;
 
 
+        clearStoredDraft();
+
         resetForm();
 
         setShowForm(false);
@@ -776,6 +1159,18 @@ function Consultations() {
                 vital signs, assessment,
                 diagnosis, and treatment.
               </p>
+
+              <p>
+                Draft autosave is enabled
+                for this signed-in user
+                in this browser tab.
+              </p>
+
+              {draftNotice && (
+                <div className="app-message app-message-success consultations-message">
+                  {draftNotice}
+                </div>
+              )}
             </div>
 
           </div>
@@ -1447,13 +1842,9 @@ function Consultations() {
               <button
                 type="button"
                 className="app-button app-button-secondary"
-                onClick={() => {
-                  resetForm();
-                  setShowForm(
-                    false
-                  );
-                  clearMessages();
-                }}
+                onClick={
+                  discardConsultationDraft
+                }
                 disabled={saving}
               >
                 Cancel
