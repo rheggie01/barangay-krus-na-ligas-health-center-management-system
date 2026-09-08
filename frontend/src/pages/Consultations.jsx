@@ -18,8 +18,10 @@ import {
 
 import {
   getPaginatedPatients,
-  getPatients,
 } from "../api/patientApi";
+
+import PatientSearchSelect
+  from "../components/PatientSearchSelect";
 
 import {
   useAuth,
@@ -204,18 +206,13 @@ function Consultations() {
       "DISEASE_PREDICT"
     );
 
-  const [
-    patients,
-    setPatients,
-  ] = useState([]);
-
-
   /*
-   * The full patient array above is retained for the
-   * New Consultation patient selector.
+   * The Patient Records table uses a server-side
+   * paginated result set.
    *
-   * The patient records table below uses its own
-   * server-side paginated result set.
+   * The New Consultation patient selector also uses
+   * server-side search through PatientSearchSelect,
+   * so the full patient list is no longer loaded here.
    */
   const [
     patientRecords,
@@ -257,11 +254,6 @@ function Consultations() {
     showForm,
     setShowForm,
   ] = useState(false);
-
-  const [
-    loadingPatients,
-    setLoadingPatients,
-  ] = useState(true);
 
   const [
     saving,
@@ -383,46 +375,6 @@ function Consultations() {
       ""
     );
   };
-
-
-  // =====================================================
-  // LOAD PATIENTS
-  // =====================================================
-
-  const loadPatients =
-    async () => {
-      try {
-        setLoadingPatients(
-          true
-        );
-
-        setError("");
-
-        const data =
-          await getPatients();
-
-        setPatients(data);
-
-      } catch (err) {
-        console.error(err);
-
-        setError(
-          err.response?.data
-            ?.detail ||
-            "Unable to load patients."
-        );
-
-      } finally {
-        setLoadingPatients(
-          false
-        );
-      }
-    };
-
-
-  useEffect(() => {
-    loadPatients();
-  }, []);
 
 
   // =====================================================
@@ -1418,64 +1370,26 @@ function Consultations() {
             </div>
 
 
-            <div className="consultations-field consultations-field-full">
-
-              <label htmlFor="patient_id">
-                Patient
-              </label>
-
-              <select
-                id="patient_id"
-                name="patient_id"
-                value={
-                  formData.patient_id
-                }
-                onChange={
-                  handleChange
-                }
-                disabled={
-                  loadingPatients
-                }
-                required
-              >
-                <option value="">
-                  {loadingPatients
-                    ? "Loading patients..."
-                    : "Select Patient"}
-                </option>
-
-
-                {patients.map(
-                  (patient) => (
-                    <option
-                      key={
-                        patient.id
-                      }
-                      value={
-                        patient.id
-                      }
-                    >
-                      {
-                        patient
-                          .patient_code
-                      }
-                      {" — "}
-                      {
-                        patient
-                          .last_name
-                      }
-                      ,{" "}
-                      {
-                        patient
-                          .first_name
-                      }
-                    </option>
-                  )
-                )}
-
-              </select>
-
-            </div>
+            <PatientSearchSelect
+              value={
+                formData.patient_id
+              }
+              onChange={
+                (patientId) =>
+                  handleChange({
+                    target: {
+                      name: "patient_id",
+                      value:
+                        patientId
+                          ? String(
+                              patientId
+                            )
+                          : "",
+                    },
+                  })
+              }
+              required
+            />
 
 
             {/* COMPLAINT */}
@@ -2057,8 +1971,7 @@ function Consultations() {
                 type="submit"
                 className="app-button app-button-primary"
                 disabled={
-                  saving ||
-                  loadingPatients
+                  saving
                 }
               >
                 {saving
