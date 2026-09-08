@@ -17,6 +17,7 @@ import {
 } from "../api/predictionApi";
 
 import {
+  getPaginatedPatients,
   getPatients,
 } from "../api/patientApi";
 
@@ -31,6 +32,7 @@ import {
 import "../styles/Consultations.css";
 import "../styles/ConsultationsSymptoms.css";
 import "../styles/ConsultationsPrediction.css";
+import "../styles/ConsultationsPagination.css";
 
 
 const SYMPTOM_OPTIONS = [
@@ -150,6 +152,9 @@ const CONSULTATION_DRAFT_KEY_PREFIX =
   "knl_consultation_draft";
 
 
+const PATIENT_RECORDS_PAGE_SIZE = 25;
+
+
 const hasConsultationDraftData = (
   data,
   includePatient = true
@@ -203,6 +208,43 @@ function Consultations() {
     patients,
     setPatients,
   ] = useState([]);
+
+
+  /*
+   * The full patient array above is retained for the
+   * New Consultation patient selector.
+   *
+   * The patient records table below uses its own
+   * server-side paginated result set.
+   */
+  const [
+    patientRecords,
+    setPatientRecords,
+  ] = useState([]);
+
+
+  const [
+    patientRecordsPage,
+    setPatientRecordsPage,
+  ] = useState(1);
+
+
+  const [
+    patientRecordsPagination,
+    setPatientRecordsPagination,
+  ] = useState({
+    total: 0,
+    total_pages: 1,
+    page_size:
+      PATIENT_RECORDS_PAGE_SIZE,
+  });
+
+
+  const [
+    loadingPatientRecords,
+    setLoadingPatientRecords,
+  ] = useState(true);
+
 
   const [
     formData,
@@ -381,6 +423,97 @@ function Consultations() {
   useEffect(() => {
     loadPatients();
   }, []);
+
+
+  // =====================================================
+  // LOAD PAGINATED PATIENT RECORDS
+  // =====================================================
+
+  useEffect(() => {
+    let active = true;
+
+    const loadPatientRecords =
+      async () => {
+        try {
+          setLoadingPatientRecords(
+            true
+          );
+
+          const data =
+            await getPaginatedPatients({
+              page:
+                patientRecordsPage,
+
+              page_size:
+                PATIENT_RECORDS_PAGE_SIZE,
+            });
+
+          if (!active) {
+            return;
+          }
+
+          setPatientRecords(
+            Array.isArray(
+              data?.items
+            )
+              ? data.items
+              : []
+          );
+
+          setPatientRecordsPagination({
+            total:
+              Number(
+                data?.total
+              ) || 0,
+
+            total_pages:
+              Math.max(
+                Number(
+                  data?.total_pages
+                ) || 1,
+                1
+              ),
+
+            page_size:
+              Number(
+                data?.page_size
+              ) ||
+              PATIENT_RECORDS_PAGE_SIZE,
+          });
+
+        } catch (err) {
+          if (!active) {
+            return;
+          }
+
+          console.error(
+            "Unable to load paginated patient records:",
+            err
+          );
+
+          setError(
+            err?.response?.data
+              ?.detail ||
+            "Unable to load patient records."
+          );
+
+        } finally {
+          if (active) {
+            setLoadingPatientRecords(
+              false
+            );
+          }
+        }
+      };
+
+    loadPatientRecords();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    patientRecordsPage,
+  ]);
 
 
   // =====================================================
@@ -1084,6 +1217,101 @@ function Consultations() {
         setSaving(false);
       }
     };
+
+
+  // =====================================================
+  // PATIENT RECORDS PAGINATION
+  // =====================================================
+
+  const getVisiblePatientRecordPages =
+    () => {
+      const totalPages =
+        Math.max(
+          patientRecordsPagination
+            .total_pages || 1,
+          1
+        );
+
+      if (totalPages <= 7) {
+        return Array.from(
+          {
+            length: totalPages,
+          },
+          (_, index) =>
+            index + 1
+        );
+      }
+
+      if (
+        patientRecordsPage <= 3
+      ) {
+        return [
+          1,
+          2,
+          3,
+          4,
+          "...",
+          totalPages,
+        ];
+      }
+
+      if (
+        patientRecordsPage >=
+        totalPages - 2
+      ) {
+        return [
+          1,
+          "...",
+          totalPages - 3,
+          totalPages - 2,
+          totalPages - 1,
+          totalPages,
+        ];
+      }
+
+      return [
+        1,
+        "...",
+        patientRecordsPage - 1,
+        patientRecordsPage,
+        patientRecordsPage + 1,
+        "...",
+        totalPages,
+      ];
+    };
+
+
+  const goToPatientRecordsPage = (
+    requestedPage
+  ) => {
+    const totalPages =
+      Math.max(
+        patientRecordsPagination
+          .total_pages || 1,
+        1
+      );
+
+    const safePage =
+      Math.min(
+        Math.max(
+          requestedPage,
+          1
+        ),
+        totalPages
+      );
+
+    if (
+      safePage ===
+        patientRecordsPage ||
+      loadingPatientRecords
+    ) {
+      return;
+    }
+
+    setPatientRecordsPage(
+      safePage
+    );
+  };
 
 
   // =====================================================
@@ -1878,20 +2106,29 @@ function Consultations() {
 
 
           <span className="consultations-count">
-            {patients.length} patients
+            {
+              patientRecordsPagination
+                .total
+            }{" "}
+            {
+              patientRecordsPagination
+                .total === 1
+                ? "patient"
+                : "patients"
+            }
           </span>
 
         </div>
 
 
-        {loadingPatients ? (
+        {loadingPatientRecords ? (
 
           <div className="consultations-empty">
             Loading patients...
           </div>
 
-        ) : patients.length ===
-          0 ? (
+        ) : patientRecordsPagination
+            .total === 0 ? (
 
           <div className="consultations-empty">
             No patients found.
@@ -1934,7 +2171,7 @@ function Consultations() {
 
               <tbody>
 
-                {patients.map(
+                {patientRecords.map(
                   (patient) => (
 
                     <tr
@@ -2025,6 +2262,173 @@ function Consultations() {
             </table>
 
           </div>
+        )}
+
+
+        {!loadingPatientRecords &&
+          patientRecordsPagination
+            .total > 0 && (
+
+          <nav
+            className="consultations-pagination"
+            aria-label="Consultation patient records pagination"
+          >
+
+            <div className="consultations-pagination-summary">
+              Showing{" "}
+              <strong>
+                {
+                  (
+                    (
+                      patientRecordsPage -
+                      1
+                    ) *
+                    patientRecordsPagination
+                      .page_size
+                  ) + 1
+                }
+                {"–"}
+                {
+                  Math.min(
+                    patientRecordsPage *
+                      patientRecordsPagination
+                        .page_size,
+                    patientRecordsPagination
+                      .total
+                  )
+                }
+              </strong>
+              {" "}of{" "}
+              <strong>
+                {
+                  patientRecordsPagination
+                    .total
+                }
+              </strong>
+              {" "}patients
+            </div>
+
+
+            <div className="consultations-pagination-controls">
+
+              <button
+                type="button"
+                className="consultations-pagination-nav"
+                disabled={
+                  patientRecordsPage <= 1 ||
+                  loadingPatientRecords
+                }
+                onClick={() =>
+                  goToPatientRecordsPage(
+                    patientRecordsPage - 1
+                  )
+                }
+                aria-label="Go to previous patient records page"
+              >
+                <span aria-hidden="true">
+                  ‹
+                </span>
+                Back
+              </button>
+
+
+              <div
+                className="consultations-pagination-pages"
+                aria-label="Patient record page numbers"
+              >
+
+                {
+                  getVisiblePatientRecordPages()
+                    .map(
+                      (
+                        item,
+                        index
+                      ) => {
+
+                        if (
+                          item === "..."
+                        ) {
+                          return (
+                            <span
+                              key={
+                                `ellipsis-${index}`
+                              }
+                              className="consultations-pagination-ellipsis"
+                              aria-hidden="true"
+                            >
+                              …
+                            </span>
+                          );
+                        }
+
+
+                        const isCurrent =
+                          item ===
+                          patientRecordsPage;
+
+                        return (
+                          <button
+                            key={item}
+                            type="button"
+                            className={
+                              `consultations-pagination-page${
+                                isCurrent
+                                  ? " consultations-pagination-page-active"
+                                  : ""
+                              }`
+                            }
+                            onClick={() =>
+                              goToPatientRecordsPage(
+                                item
+                              )
+                            }
+                            aria-label={
+                              isCurrent
+                                ? `Current page, page ${item}`
+                                : `Go to page ${item}`
+                            }
+                            aria-current={
+                              isCurrent
+                                ? "page"
+                                : undefined
+                            }
+                          >
+                            {item}
+                          </button>
+                        );
+                      }
+                    )
+                }
+
+              </div>
+
+
+              <button
+                type="button"
+                className="consultations-pagination-nav"
+                disabled={
+                  patientRecordsPage >=
+                    patientRecordsPagination
+                      .total_pages ||
+                  loadingPatientRecords
+                }
+                onClick={() =>
+                  goToPatientRecordsPage(
+                    patientRecordsPage + 1
+                  )
+                }
+                aria-label="Go to next patient records page"
+              >
+                Next
+                <span aria-hidden="true">
+                  ›
+                </span>
+              </button>
+
+            </div>
+
+          </nav>
+
         )}
 
       </section>
