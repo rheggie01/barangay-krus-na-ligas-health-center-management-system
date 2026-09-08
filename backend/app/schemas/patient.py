@@ -44,7 +44,66 @@ SuffixValue = Literal[
 
 
 # =========================================================
+# VALIDATION HELPERS
+# =========================================================
+
+PHONE_NUMBER_LENGTH = 11
+
+
+def _validate_optional_phone_number(
+    value: str | None,
+    field_label: str,
+) -> str | None:
+    if value is None:
+        return None
+
+    if not value.isdigit():
+        raise ValueError(
+            f"{field_label} must contain digits only."
+        )
+
+    if len(value) != PHONE_NUMBER_LENGTH:
+        raise ValueError(
+            f"{field_label} must contain exactly "
+            f"{PHONE_NUMBER_LENGTH} digits."
+        )
+
+    return value
+
+
+def _validate_optional_person_name(
+    value: str | None,
+) -> str | None:
+    if value is None:
+        return None
+
+    allowed_separators = {
+        " ",
+        "-",
+        "'",
+    }
+
+    if not all(
+        character.isalpha()
+        or character in allowed_separators
+        for character in value
+    ):
+        raise ValueError(
+            "Emergency contact name must contain "
+            "letters only. Spaces, hyphens, and "
+            "apostrophes are allowed."
+        )
+
+    return value
+
+
+# =========================================================
 # BASE PATIENT SCHEMA
+#
+# Contact fields are intentionally not strictly validated
+# here because PatientResponse also inherits this schema.
+# Strict contact validation is applied to create/update
+# inputs so existing legacy records cannot break responses.
 # =========================================================
 
 class PatientBase(BaseModel):
@@ -135,7 +194,10 @@ class PatientBase(BaseModel):
         if value is None:
             return None
 
-        if not isinstance(value, str):
+        if not isinstance(
+            value,
+            str,
+        ):
             return value
 
         cleaned = value.strip()
@@ -168,7 +230,46 @@ class PatientBase(BaseModel):
 # =========================================================
 
 class PatientCreate(PatientBase):
-    pass
+
+    @field_validator(
+        "contact_number"
+    )
+    @classmethod
+    def validate_contact_number(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        return _validate_optional_phone_number(
+            value,
+            "Contact number",
+        )
+
+
+    @field_validator(
+        "emergency_contact_number"
+    )
+    @classmethod
+    def validate_emergency_contact_number(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        return _validate_optional_phone_number(
+            value,
+            "Emergency contact number",
+        )
+
+
+    @field_validator(
+        "emergency_contact_name"
+    )
+    @classmethod
+    def validate_emergency_contact_name(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        return _validate_optional_person_name(
+            value
+        )
 
 
 # =========================================================
@@ -238,6 +339,10 @@ class PatientUpdate(BaseModel):
     record_status: RecordStatusValue | None = None
 
 
+    # =====================================================
+    # CLEAN TEXT
+    # =====================================================
+
     @field_validator(
         "first_name",
         "middle_name",
@@ -259,13 +364,20 @@ class PatientUpdate(BaseModel):
         if value is None:
             return None
 
-        if not isinstance(value, str):
+        if not isinstance(
+            value,
+            str,
+        ):
             return value
 
         cleaned = value.strip()
 
         return cleaned or None
 
+
+    # =====================================================
+    # DATE VALIDATION
+    # =====================================================
 
     @field_validator(
         "date_of_birth"
@@ -284,6 +396,51 @@ class PatientUpdate(BaseModel):
             )
 
         return value
+
+
+    # =====================================================
+    # CONTACT VALIDATION
+    # =====================================================
+
+    @field_validator(
+        "contact_number"
+    )
+    @classmethod
+    def validate_contact_number(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        return _validate_optional_phone_number(
+            value,
+            "Contact number",
+        )
+
+
+    @field_validator(
+        "emergency_contact_number"
+    )
+    @classmethod
+    def validate_emergency_contact_number(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        return _validate_optional_phone_number(
+            value,
+            "Emergency contact number",
+        )
+
+
+    @field_validator(
+        "emergency_contact_name"
+    )
+    @classmethod
+    def validate_emergency_contact_name(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        return _validate_optional_person_name(
+            value
+        )
 
 
 # =========================================================
