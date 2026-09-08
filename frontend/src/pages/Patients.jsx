@@ -11,6 +11,12 @@ import {
   getPaginatedPatients,
 } from "../api/patientApi";
 
+import {
+  PATIENT_PHONE_LENGTH,
+  sanitizePatientFormField,
+  validatePatientContactFields,
+} from "../utils/patientValidation";
+
 import "../styles/Patients.css";
 import "../styles/PatientsPagination.css";
 
@@ -436,10 +442,16 @@ function Patients() {
       value,
     } = event.target;
 
+    const cleanedValue =
+      sanitizePatientFormField(
+        name,
+        value
+      );
+
     setFormData(
       (current) => ({
         ...current,
-        [name]: value,
+        [name]: cleanedValue,
       })
     );
 
@@ -568,6 +580,24 @@ function Patients() {
 
           return;
         }
+      }
+
+
+      /* -----------------------------------------------
+         VALIDATE CONTACT INFORMATION
+      ------------------------------------------------ */
+
+      const contactValidationError =
+        validatePatientContactFields(
+          formData
+        );
+
+      if (contactValidationError) {
+        setError(
+          contactValidationError
+        );
+
+        return;
       }
 
 
@@ -1212,6 +1242,12 @@ function Patients() {
                   handleChange
                 }
                 placeholder="09XXXXXXXXX"
+                inputMode="numeric"
+                maxLength={
+                  PATIENT_PHONE_LENGTH
+                }
+                pattern="[0-9]{11}"
+                title="Enter exactly 11 digits."
               />
 
 
@@ -1225,6 +1261,8 @@ function Patients() {
                 onChange={
                   handleChange
                 }
+                placeholder="e.g. Juan Dela Cruz"
+                title="Letters only. Spaces, hyphens, and apostrophes are allowed."
               />
 
 
@@ -1240,6 +1278,12 @@ function Patients() {
                   handleChange
                 }
                 placeholder="09XXXXXXXXX"
+                inputMode="numeric"
+                maxLength={
+                  PATIENT_PHONE_LENGTH
+                }
+                pattern="[0-9]{11}"
+                title="Enter exactly 11 digits."
               />
 
             </div>
@@ -1854,6 +1898,10 @@ function PatientField({
   type = "text",
   placeholder = "",
   required = false,
+  inputMode,
+  maxLength,
+  pattern,
+  title,
 }) {
   return (
     <div className="patients-field">
@@ -1877,6 +1925,18 @@ function PatientField({
         }
         required={
           required
+        }
+        inputMode={
+          inputMode
+        }
+        maxLength={
+          maxLength
+        }
+        pattern={
+          pattern
+        }
+        title={
+          title
         }
       />
 
