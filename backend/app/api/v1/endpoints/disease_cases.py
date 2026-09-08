@@ -2,9 +2,14 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Query,
     status,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import (
+    Session,
+    joinedload,
+)
 
 from app.api.dependencies import (
     get_db,
@@ -12,12 +17,15 @@ from app.api.dependencies import (
 )
 from app.models.consultation import Consultation
 from app.models.disease import Disease
+from app.models.disease_case import DiseaseCase
 from app.models.user import User
 from app.schemas.disease_case import (
     DiseaseCaseCreate,
     DiseaseCaseResponse,
+    DiseaseCaseReviewResponse,
     DiseaseCaseUpdate,
     DiseaseCaseValidationUpdate,
+    ValidationStatus,
 )
 from app.services.disease_case_service import (
     create_disease_case,
@@ -72,6 +80,169 @@ def ensure_sensitive_access(
                 "access this sensitive disease record."
             ),
         )
+
+
+# =========================================================
+# REVIEW QUEUE HELPERS
+# =========================================================
+
+def patient_display_name(
+    patient,
+) -> str:
+    parts = [
+        patient.first_name,
+        patient.middle_name,
+        patient.last_name,
+        patient.suffix,
+    ]
+
+    return " ".join(
+        str(part).strip()
+        for part in parts
+        if part
+        and str(part).strip()
+    )
+
+
+# =========================================================
+# LIST DISEASE CASES FOR REVIEW
+# =========================================================
+
+@router.get(
+    "/disease-cases",
+    response_model=
+        list[DiseaseCaseReviewResponse],
+)
+def list_disease_cases_for_review(
+    validation_status: ValidationStatus = Query(
+        default="PENDING",
+    ),
+    limit: int = Query(
+        default=100,
+        ge=1,
+        le=250,
+    ),
+    db: Session = Depends(
+        get_db
+    ),
+    current_user: User = Depends(
+        require_permission(
+            "DISEASE_CASE_VALIDATE"
+        )
+    ),
+):
+    disease_cases = db.scalars(
+        select(DiseaseCase)
+        .options(
+            joinedload(
+                DiseaseCase.patient
+            ),
+            joinedload(
+                DiseaseCase.disease
+            ),
+        )
+        .where(
+            DiseaseCase.validation_status
+            == validation_status
+        )
+        .order_by(
+            DiseaseCase.case_date.desc(),
+            DiseaseCase.created_at.desc(),
+            DiseaseCase.id.desc(),
+        )
+        .limit(
+            limit
+        )
+    ).all()
+
+    review_items = []
+
+    for disease_case in disease_cases:
+        disease = disease_case.disease
+        patient = disease_case.patient
+
+        if (
+            disease is None
+            or patient is None
+        ):
+            continue
+
+        if (
+            disease.is_sensitive
+            and not can_view_sensitive_diseases(
+                current_user
+            )
+        ):
+            continue
+
+        review_items.append(
+            DiseaseCaseReviewResponse(
+                id=disease_case.id,
+
+                patient_id=(
+                    disease_case.patient_id
+                ),
+                patient_code=(
+                    patient.patient_code
+                ),
+                patient_name=(
+                    patient_display_name(
+                        patient
+                    )
+                ),
+                patient_street=(
+                    patient.street
+                ),
+
+                consultation_id=(
+                    disease_case.consultation_id
+                ),
+
+                disease_id=(
+                    disease_case.disease_id
+                ),
+                disease_code=(
+                    disease.code
+                ),
+                disease_name=(
+                    disease.name
+                ),
+                is_sensitive=(
+                    disease.is_sensitive
+                ),
+
+                case_status=(
+                    disease_case.case_status
+                ),
+                onset_date=(
+                    disease_case.onset_date
+                ),
+                case_date=(
+                    disease_case.case_date
+                ),
+                remarks=(
+                    disease_case.remarks
+                ),
+
+                validation_status=(
+                    disease_case.validation_status
+                ),
+
+                recorded_by=(
+                    disease_case.recorded_by
+                ),
+                recorded_by_name_snapshot=(
+                    disease_case
+                    .recorded_by_name_snapshot
+                ),
+
+                created_at=(
+                    disease_case.created_at
+                ),
+            )
+        )
+
+    return review_items
 
 
 # =========================================================

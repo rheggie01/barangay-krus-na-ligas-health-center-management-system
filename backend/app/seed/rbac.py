@@ -145,7 +145,7 @@ DEFAULT_PERMISSIONS = [
 # not granted this clinical decision-support permission.
 # BHW is also excluded from this Phase 4 default.
 #
-# Final disease-case validation remains DOCTOR-only.
+# Disease-case validation follows the configured role matrix.
 # =========================================================
 
 DEFAULT_ROLES = {
@@ -181,6 +181,7 @@ DEFAULT_ROLES = {
         "AUDIT_VIEW",
         "MEDICINE_DISPENSE",
         "DISEASE_CASE_CREATE",
+        "DISEASE_CASE_VALIDATE",
     ],
 
     "DOCTOR": [
@@ -340,18 +341,23 @@ def seed_rbac():
                 db.add(role)
                 db.flush()
 
+                # Fresh databases receive the default
+                # permission matrix. Once a role exists,
+                # in-app System Settings owns its ordinary
+                # permission assignments and the seed must
+                # not overwrite administrator changes.
+                role.permissions = [
+                    permission_map[code]
+                    for code
+                    in permission_codes
+                ]
+
             else:
                 role.description = (
                     ROLE_DESCRIPTIONS[
                         role_name
                     ]
                 )
-
-            role.permissions = [
-                permission_map[code]
-                for code
-                in permission_codes
-            ]
 
         db.commit()
 

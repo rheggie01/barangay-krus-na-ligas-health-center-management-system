@@ -14,6 +14,11 @@ import {
   getActiveDiseases,
 } from "../api/diseaseApi";
 
+import {
+  getDiseaseCasesForReview,
+  updateDiseaseCaseValidation,
+} from "../api/diseaseCaseApi";
+
 import SurveillanceMap from "../components/SurveillanceMap";
 
 import {
@@ -233,6 +238,43 @@ function safeArray(
 }
 
 
+function formatCaseDate(
+  value
+) {
+  if (!value) {
+    return "—";
+  }
+
+  const date =
+    new Date(
+      `${value}T00:00:00`
+    );
+
+  if (
+    Number.isNaN(
+      date.getTime()
+    )
+  ) {
+    return String(
+      value
+    );
+  }
+
+  return date.toLocaleDateString(
+    "en-PH",
+    {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }
+  );
+}
+
+
+// =========================================================
+// API ERROR HELPER
+// =========================================================
+
 function getApiErrorMessage(
   error,
   fallback
@@ -283,10 +325,21 @@ function Surveillance() {
   } = useAuth();
 
 
+  const permissions =
+    user?.permissions || [];
+
+
   const canViewSensitiveDiseases =
     hasPermission(
-      user?.permissions || [],
+      permissions,
       "SENSITIVE_DISEASE_VIEW"
+    );
+
+
+  const canValidateDiseaseCases =
+    hasPermission(
+      permissions,
+      "DISEASE_CASE_VALIDATE"
     );
 
 
@@ -386,6 +439,40 @@ function Surveillance() {
     error,
     setError,
   ] = useState("");
+
+
+  // =======================================================
+  // PENDING DISEASE CASE REVIEW QUEUE
+  // =======================================================
+
+  const [
+    pendingCases,
+    setPendingCases,
+  ] = useState([]);
+
+
+  const [
+    pendingCasesLoading,
+    setPendingCasesLoading,
+  ] = useState(false);
+
+
+  const [
+    pendingCasesError,
+    setPendingCasesError,
+  ] = useState("");
+
+
+  const [
+    pendingCasesNotice,
+    setPendingCasesNotice,
+  ] = useState("");
+
+
+  const [
+    pendingActionId,
+    setPendingActionId,
+  ] = useState(null);
 
 
   // =======================================================
@@ -555,6 +642,177 @@ function Surveillance() {
 
 
   // =======================================================
+  // LOAD PENDING DISEASE CASES
+  // =======================================================
+
+  const loadPendingCases =
+    async () => {
+
+      if (
+        !canValidateDiseaseCases
+      ) {
+        setPendingCases([]);
+        setPendingCasesError("");
+        setPendingCasesNotice("");
+        return;
+      }
+
+      try {
+
+        setPendingCasesLoading(
+          true
+        );
+
+        setPendingCasesError(
+          ""
+        );
+
+        const data =
+          await getDiseaseCasesForReview(
+            "PENDING"
+          );
+
+        setPendingCases(
+          safeArray(
+            data
+          )
+        );
+
+      } catch (err) {
+
+        console.error(
+          "Unable to load pending disease cases:",
+          err
+        );
+
+        setPendingCasesError(
+          getApiErrorMessage(
+            err,
+            "Unable to load pending disease cases."
+          )
+        );
+
+      } finally {
+
+        setPendingCasesLoading(
+          false
+        );
+
+      }
+    };
+
+
+  // =======================================================
+  // VALIDATE / REJECT PENDING CASE
+  // =======================================================
+
+  const handlePendingCaseDecision =
+    async (
+      diseaseCase,
+      nextStatus
+    ) => {
+
+      if (
+        !canValidateDiseaseCases ||
+        pendingActionId !== null
+      ) {
+        return;
+      }
+
+      const isValidation =
+        nextStatus ===
+        "VALIDATED";
+
+      const actionLabel =
+        isValidation
+          ? "validate"
+          : "reject";
+
+      const confirmed =
+        window.confirm(
+          `${
+            isValidation
+              ? "Validate"
+              : "Reject"
+          } ${diseaseCase.disease_name} for ${diseaseCase.patient_name}?`
+        );
+
+      if (!confirmed) {
+        return;
+      }
+
+      try {
+
+        setPendingActionId(
+          diseaseCase.id
+        );
+
+        setPendingCasesError(
+          ""
+        );
+
+        setPendingCasesNotice(
+          ""
+        );
+
+        await updateDiseaseCaseValidation(
+          diseaseCase.id,
+          nextStatus
+        );
+
+        setPendingCases(
+          (
+            currentCases
+          ) =>
+            currentCases.filter(
+              (
+                item
+              ) =>
+                item.id !==
+                diseaseCase.id
+            )
+        );
+
+        setPendingCasesNotice(
+          `Disease case #${diseaseCase.id} was ${actionLabel}d successfully.`
+        );
+
+        if (
+          isValidation
+        ) {
+          await loadSurveillance(
+            startDate,
+            endDate,
+            selectedDiseaseId,
+            surveillanceScope
+          );
+        }
+
+      } catch (err) {
+
+        console.error(
+          `Unable to ${actionLabel} disease case:`,
+          err
+        );
+
+        setPendingCasesError(
+          getApiErrorMessage(
+            err,
+            `Unable to ${actionLabel} the disease case.`
+          )
+        );
+
+      } finally {
+
+        setPendingActionId(
+          null
+        );
+
+      }
+    };
+
+
+  // =======================================================
   // INITIAL LOAD
   // =======================================================
 
@@ -571,9 +829,16 @@ function Surveillance() {
         false
       );
 
+      if (
+        canValidateDiseaseCases
+      ) {
+        loadPendingCases();
+      }
+
     },
     [
       canViewSensitiveDiseases,
+      canValidateDiseaseCases,
     ]
   );
 
@@ -1390,6 +1655,290 @@ function Surveillance() {
         )}
 
       </section>
+
+
+      {/* ===================================================
+          PENDING DISEASE CASE REVIEW
+      ==================================================== */}
+
+      {canValidateDiseaseCases && (
+
+        <section className="surveillance-card surveillance-review-card">
+
+          <div className="surveillance-review-header">
+
+            <div>
+
+              <div className="surveillance-review-title-row">
+
+                <h2>
+                  Pending Disease Cases
+                </h2>
+
+                <span className="surveillance-pending-count">
+                  {pendingCases.length}
+                  {" "}
+                  PENDING
+                </span>
+
+              </div>
+
+              <p>
+                Review disease cases automatically linked
+                from structured consultation diagnoses.
+                Pending records require an authorized
+                validation decision.
+              </p>
+
+            </div>
+
+
+            <button
+              type="button"
+              className="surveillance-review-refresh"
+              onClick={
+                loadPendingCases
+              }
+              disabled={
+                pendingCasesLoading ||
+                pendingActionId !== null
+              }
+            >
+              {pendingCasesLoading
+                ? "Refreshing..."
+                : "Refresh Queue"}
+            </button>
+
+          </div>
+
+
+          <div className="surveillance-review-note">
+            <strong>
+              Review safeguard:
+            </strong>
+            {" "}
+            A newly linked consultation starts as
+            SUSPECTED + PENDING. Validate only after
+            reviewing the clinical record.
+          </div>
+
+
+          {pendingCasesError && (
+
+            <div className="app-message app-message-error surveillance-message">
+              {pendingCasesError}
+            </div>
+
+          )}
+
+
+          {pendingCasesNotice && (
+
+            <div className="app-message app-message-success surveillance-message">
+              {pendingCasesNotice}
+            </div>
+
+          )}
+
+
+          {pendingCasesLoading ? (
+
+            <EmptyState>
+              Loading pending disease cases...
+            </EmptyState>
+
+          ) : pendingCases.length ===
+            0 ? (
+
+            <EmptyState>
+              No pending disease cases for review.
+            </EmptyState>
+
+          ) : (
+
+            <div className="surveillance-table-wrap surveillance-review-table-wrap">
+
+              <table className="surveillance-table surveillance-review-table">
+
+                <thead>
+
+                  <tr>
+
+                    <th>
+                      Patient
+                    </th>
+
+                    <th>
+                      Disease
+                    </th>
+
+                    <th>
+                      Case Date
+                    </th>
+
+                    <th>
+                      Case Status
+                    </th>
+
+                    <th>
+                      Validation
+                    </th>
+
+                    <th>
+                      Action
+                    </th>
+
+                  </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                  {pendingCases.map(
+                    (
+                      diseaseCase
+                    ) => {
+
+                      const actionBusy =
+                        pendingActionId ===
+                        diseaseCase.id;
+
+                      return (
+
+                        <tr
+                          key={
+                            diseaseCase.id
+                          }
+                        >
+
+                          <td>
+
+                            <div className="surveillance-review-patient">
+
+                              <strong>
+                                {diseaseCase.patient_name}
+                              </strong>
+
+                              <span>
+                                {diseaseCase.patient_code}
+                                {diseaseCase.patient_street
+                                  ? ` • ${diseaseCase.patient_street}`
+                                  : ""}
+                              </span>
+
+                            </div>
+
+                          </td>
+
+
+                          <td>
+
+                            <div className="surveillance-review-disease">
+
+                              <span className="surveillance-code">
+                                {diseaseCase.disease_code}
+                              </span>
+
+                              <strong>
+                                {diseaseCase.disease_name}
+                              </strong>
+
+                            </div>
+
+                          </td>
+
+
+                          <td>
+                            {formatCaseDate(
+                              diseaseCase.case_date
+                            )}
+                          </td>
+
+
+                          <td>
+
+                            <span className="surveillance-status surveillance-status-suspected">
+                              {diseaseCase.case_status}
+                            </span>
+
+                          </td>
+
+
+                          <td>
+
+                            <span className="surveillance-status surveillance-status-pending">
+                              {diseaseCase.validation_status}
+                            </span>
+
+                          </td>
+
+
+                          <td>
+
+                            <div className="surveillance-review-actions">
+
+                              <button
+                                type="button"
+                                className="surveillance-review-button surveillance-review-button-validate"
+                                onClick={
+                                  () =>
+                                    handlePendingCaseDecision(
+                                      diseaseCase,
+                                      "VALIDATED"
+                                    )
+                                }
+                                disabled={
+                                  pendingActionId !==
+                                  null
+                                }
+                              >
+                                {actionBusy
+                                  ? "Working..."
+                                  : "Validate"}
+                              </button>
+
+
+                              <button
+                                type="button"
+                                className="surveillance-review-button surveillance-review-button-reject"
+                                onClick={
+                                  () =>
+                                    handlePendingCaseDecision(
+                                      diseaseCase,
+                                      "REJECTED"
+                                    )
+                                }
+                                disabled={
+                                  pendingActionId !==
+                                  null
+                                }
+                              >
+                                Reject
+                              </button>
+
+                            </div>
+
+                          </td>
+
+                        </tr>
+
+                      );
+
+                    }
+                  )}
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          )}
+
+        </section>
+
+      )}
 
 
       {/* ===================================================

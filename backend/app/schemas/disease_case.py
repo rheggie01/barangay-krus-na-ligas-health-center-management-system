@@ -101,7 +101,7 @@ class DiseaseCaseValidationUpdate(
 
 
 # =========================================================
-# RESPONSE
+# STANDARD RESPONSE
 # =========================================================
 
 class DiseaseCaseResponse(BaseModel):
@@ -136,3 +136,35 @@ class DiseaseCaseResponse(BaseModel):
     model_config = {
         "from_attributes": True,
     }
+
+
+# =========================================================
+# REVIEW QUEUE RESPONSE
+# =========================================================
+
+class DiseaseCaseReviewResponse(BaseModel):
+    id: int
+
+    patient_id: int
+    patient_code: str
+    patient_name: str
+    patient_street: str | None = None
+
+    consultation_id: int
+
+    disease_id: int
+    disease_code: str
+    disease_name: str
+    is_sensitive: bool = False
+
+    case_status: str
+    onset_date: date | None
+    case_date: date
+    remarks: str | None
+
+    validation_status: str
+
+    recorded_by: int | None
+    recorded_by_name_snapshot: str | None = None
+
+    created_at: datetime

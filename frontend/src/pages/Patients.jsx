@@ -7,6 +7,10 @@ import {
 import { Link } from "react-router-dom";
 
 import {
+  useSystemSettings,
+} from "../context/SystemSettingsContext";
+
+import {
   createPatient,
   getPaginatedPatients,
 } from "../api/patientApi";
@@ -28,8 +32,6 @@ import "../styles/PatientsPagination.css";
 const BARANGAY_NAME = "Krus na Ligas";
 const CITY_NAME = "Quezon City";
 
-
-const PAGE_SIZE = 25;
 
 
 /* =========================================================
@@ -300,6 +302,10 @@ function calculateAge(dateOfBirth) {
 ========================================================= */
 
 function Patients() {
+  const {
+    defaultPageSize,
+  } = useSystemSettings();
+
   /* =======================================================
      PATIENT DATA
   ======================================================= */
@@ -322,7 +328,7 @@ function Patients() {
   ] = useState({
     total: 0,
     total_pages: 1,
-    page_size: PAGE_SIZE,
+    page_size: defaultPageSize,
   });
 
 
@@ -475,7 +481,7 @@ function Patients() {
           await getPaginatedPatients({
             page,
             page_size:
-              PAGE_SIZE,
+              defaultPageSize,
 
             category:
               appliedFilters.category ||
@@ -515,7 +521,7 @@ function Patients() {
           page_size:
             Number(
               data?.page_size
-            ) || PAGE_SIZE,
+            ) || defaultPageSize,
         });
 
       } catch (err) {
@@ -537,6 +543,7 @@ function Patients() {
     }, [
       page,
       appliedFilters,
+      defaultPageSize,
     ]);
 
 
@@ -544,6 +551,13 @@ function Patients() {
     loadPatients();
   }, [
     loadPatients,
+  ]);
+
+
+  useEffect(() => {
+    setPage(1);
+  }, [
+    defaultPageSize,
   ]);
 
 

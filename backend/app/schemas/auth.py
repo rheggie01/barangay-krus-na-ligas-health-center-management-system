@@ -44,11 +44,107 @@ class CurrentUserResponse(BaseModel):
 
     first_name: str
     last_name: str
+    contact_number: str | None = None
+    has_profile_photo: bool = False
 
     is_active: bool
 
     roles: list[str]
     permissions: list[str]
+
+
+# =========================================================
+# MY PROFILE
+# =========================================================
+
+class ProfileUpdateRequest(BaseModel):
+    first_name: str = Field(
+        min_length=1,
+        max_length=100,
+    )
+    last_name: str = Field(
+        min_length=1,
+        max_length=100,
+    )
+    email: EmailStr
+    contact_number: str | None = Field(
+        default=None,
+        max_length=20,
+    )
+
+    @field_validator(
+        "first_name",
+        "last_name",
+    )
+    @classmethod
+    def clean_profile_name(
+        cls,
+        value: str,
+    ) -> str:
+        cleaned = value.strip()
+
+        if not cleaned:
+            raise ValueError(
+                "Name cannot be empty."
+            )
+
+        allowed_punctuation = {
+            " ",
+            "-",
+            "'",
+            ".",
+        }
+
+        if not all(
+            character.isalpha()
+            or character in allowed_punctuation
+            for character in cleaned
+        ):
+            raise ValueError(
+                "Name may contain letters, spaces, "
+                "hyphens, apostrophes, and periods only."
+            )
+
+        return cleaned
+
+    @field_validator(
+        "contact_number",
+        mode="before",
+    )
+    @classmethod
+    def clean_contact_number(
+        cls,
+        value,
+    ) -> str | None:
+        if value is None:
+            return None
+
+        cleaned = str(value).strip()
+
+        if not cleaned:
+            return None
+
+        if (
+            len(cleaned) != 11
+            or not cleaned.isdigit()
+        ):
+            raise ValueError(
+                "Contact number must contain exactly "
+                "11 digits."
+            )
+
+        return cleaned
+
+
+class ProfilePhotoUploadRequest(BaseModel):
+    content_type: str = Field(
+        min_length=1,
+        max_length=100,
+    )
+    data_base64: str = Field(
+        min_length=1,
+        max_length=3_000_000,
+    )
 
 
 # =========================================================

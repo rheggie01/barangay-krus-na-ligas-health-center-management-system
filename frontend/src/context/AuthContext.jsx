@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -106,6 +107,81 @@ export function AuthProvider({
   ] = useState(true);
 
 
+  const [
+    profilePhotoUrl,
+    setProfilePhotoUrl,
+  ] = useState(null);
+
+  const profilePhotoObjectUrlRef =
+    useRef(null);
+
+
+  const clearProfilePhoto = () => {
+    if (
+      profilePhotoObjectUrlRef.current
+    ) {
+      URL.revokeObjectURL(
+        profilePhotoObjectUrlRef.current
+      );
+
+      profilePhotoObjectUrlRef.current =
+        null;
+    }
+
+    setProfilePhotoUrl(
+      null
+    );
+  };
+
+
+  const loadProfilePhoto = async (
+    hasProfilePhoto
+  ) => {
+    if (!hasProfilePhoto) {
+      clearProfilePhoto();
+      return;
+    }
+
+    try {
+      const response =
+        await api.get(
+          "/auth/profile-photo",
+          {
+            responseType: "blob",
+          }
+        );
+
+      const nextUrl =
+        URL.createObjectURL(
+          response.data
+        );
+
+      if (
+        profilePhotoObjectUrlRef.current
+      ) {
+        URL.revokeObjectURL(
+          profilePhotoObjectUrlRef.current
+        );
+      }
+
+      profilePhotoObjectUrlRef.current =
+        nextUrl;
+
+      setProfilePhotoUrl(
+        nextUrl
+      );
+    }
+    catch (error) {
+      console.error(
+        "Unable to load profile photo:",
+        error
+      );
+
+      clearProfilePhoto();
+    }
+  };
+
+
   // =====================================================
   // LOAD CURRENT USER
   // =====================================================
@@ -119,6 +195,7 @@ export function AuthProvider({
 
     if (!token) {
       setUser(null);
+      clearProfilePhoto();
       setLoading(false);
 
       return;
@@ -135,6 +212,13 @@ export function AuthProvider({
         response.data
       );
 
+      await loadProfilePhoto(
+        Boolean(
+          response.data
+            ?.has_profile_photo
+        )
+      );
+
     }
     catch (error) {
       console.error(
@@ -147,6 +231,7 @@ export function AuthProvider({
       );
 
       setUser(null);
+      clearProfilePhoto();
 
     }
     finally {
@@ -254,6 +339,7 @@ export function AuthProvider({
       );
 
       setUser(null);
+      clearProfilePhoto();
     }
 
 
@@ -279,6 +365,9 @@ export function AuthProvider({
         login,
         register,
         logout,
+        refreshUser:
+          loadUser,
+        profilePhotoUrl,
 
         isAuthenticated:
           Boolean(user),

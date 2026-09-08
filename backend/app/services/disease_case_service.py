@@ -21,6 +21,40 @@ from app.services.audit_log_service import (
 )
 
 
+AUTO_SURVEILLANCE_REMARK = (
+    "Automatically generated from the structured disease "
+    "selected in the consultation."
+)
+
+
+# =========================================================
+# HELPERS
+# =========================================================
+
+def _consultation_case_date(
+    consultation: Consultation,
+) -> date:
+    consultation_date = (
+        consultation.consultation_date
+    )
+
+    if isinstance(
+        consultation_date,
+        datetime,
+    ):
+        return consultation_date.date()
+
+    if isinstance(
+        consultation_date,
+        date,
+    ):
+        return consultation_date
+
+    # This should not normally happen because
+    # consultation_date is non-null in the model.
+    return date.today()
+
+
 # =========================================================
 # GET CASES FOR CONSULTATION
 # =========================================================
@@ -67,6 +101,8 @@ def create_disease_case(
     disease: Disease,
     data: DiseaseCaseCreate,
     recorded_by: int | None,
+    *,
+    commit: bool = True,
 ):
     existing = db.scalar(
         select(DiseaseCase).where(
@@ -110,8 +146,13 @@ def create_disease_case(
             data.onset_date
         ),
 
+        # Use the clinical encounter date so weekly/monthly
+        # surveillance and mapping are assigned to the
+        # correct period.
         case_date=(
-            date.today()
+            _consultation_case_date(
+                consultation
+            )
         ),
 
         remarks=(
@@ -154,21 +195,74 @@ def create_disease_case(
                 description=(
                     "Created disease case "
                     f"#{disease_case.id} for "
-                    f"{disease.name}."
+                    f"{disease.name}. "
+                    "Validation status: PENDING."
                 ),
             )
 
-        db.commit()
+        if commit:
+            db.commit()
 
-        db.refresh(
-            disease_case
-        )
+            db.refresh(
+                disease_case
+            )
 
     except Exception:
         db.rollback()
         raise
 
     return disease_case
+
+
+# =========================================================
+# AUTO-CREATE PENDING CASE FROM CONSULTATION
+# =========================================================
+
+def ensure_pending_disease_case_for_consultation(
+    db: Session,
+    consultation: Consultation,
+    disease: Disease,
+    recorded_by: int | None,
+    *,
+    commit: bool = True,
+):
+    """
+    Create the surveillance bridge for a clinician-selected
+    structured disease.
+
+    The record is intentionally SUSPECTED + PENDING.
+    It is not counted as an official validated surveillance
+    case until an authorized reviewer validates it.
+    """
+
+    existing = db.scalar(
+        select(DiseaseCase).where(
+            DiseaseCase.consultation_id
+            == consultation.id,
+
+            DiseaseCase.disease_id
+            == disease.id,
+        )
+    )
+
+    if existing is not None:
+        return existing
+
+    data = DiseaseCaseCreate(
+        disease_id=disease.id,
+        case_status="SUSPECTED",
+        onset_date=None,
+        remarks=AUTO_SURVEILLANCE_REMARK,
+    )
+
+    return create_disease_case(
+        db=db,
+        consultation=consultation,
+        disease=disease,
+        data=data,
+        recorded_by=recorded_by,
+        commit=commit,
+    )
 
 
 # =========================================================

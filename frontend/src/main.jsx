@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { SystemSettingsProvider } from "./context/SystemSettingsContext.jsx";
 import "./index.css";
 
 
@@ -13,7 +14,9 @@ createRoot(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <SystemSettingsProvider>
+          <App />
+        </SystemSettingsProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>

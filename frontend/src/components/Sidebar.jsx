@@ -57,6 +57,12 @@ const NAV_ITEMS = [
     path: "/backup-recovery",
     label: "Backup & Recovery",
   },
+  {
+    key: "systemSettings",
+    path: "/system-settings",
+    label: "System Settings",
+    systemAdminOnly: true,
+  },
 ];
 
 
@@ -69,12 +75,22 @@ function Sidebar() {
     ? user.roles
     : [];
 
+  const isSystemAdmin =
+    roles.includes(
+      "SYSTEM_ADMIN"
+    );
+
   const visibleItems = NAV_ITEMS.filter(
-    (item) =>
-      hasPageAccess(
+    (item) => {
+      if (item.systemAdminOnly) {
+        return isSystemAdmin;
+      }
+
+      return hasPageAccess(
         roles,
         item.key
-      )
+      );
+    }
   );
 
   const getLinkClass = ({

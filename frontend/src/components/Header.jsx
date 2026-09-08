@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
+import "../styles/HeaderProfile.css";
 
 
 function Header() {
@@ -9,12 +10,26 @@ function Header() {
   const {
     user,
     logout,
+    profilePhotoUrl,
   } = useAuth();
 
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
+  const handleLogout = async () => {
+    const didLogout =
+      await logout();
+
+    if (didLogout) {
+      navigate(
+        "/login"
+      );
+    }
+  };
+
+
+  const handleProfileClick = () => {
+    navigate(
+      "/profile"
+    );
   };
 
 
@@ -47,10 +62,28 @@ function Header() {
 
       <div className="topbar-right">
 
-        <div className="topbar-user">
+        <button
+          type="button"
+          className="topbar-user topbar-user-button"
+          onClick={
+            handleProfileClick
+          }
+          aria-label="Open my profile"
+          title="My Profile"
+        >
 
           <div className="topbar-avatar">
-            {initials || "U"}
+
+            {profilePhotoUrl ? (
+              <img
+                src={profilePhotoUrl}
+                alt=""
+                className="topbar-avatar-image"
+              />
+            ) : (
+              initials || "U"
+            )}
+
           </div>
 
 
@@ -67,7 +100,7 @@ function Header() {
 
           </div>
 
-        </div>
+        </button>
 
 
         <button

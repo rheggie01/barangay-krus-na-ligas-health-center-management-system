@@ -17,6 +17,27 @@ export const getConsultationDiseaseCases = async (
 
 
 /* =========================================================
+   GET DISEASE CASES FOR REVIEW
+========================================================= */
+
+export const getDiseaseCasesForReview = async (
+  validationStatus = "PENDING"
+) => {
+  const response = await api.get(
+    "/disease-cases",
+    {
+      params: {
+        validation_status:
+          validationStatus,
+      },
+    }
+  );
+
+  return response.data;
+};
+
+
+/* =========================================================
    CREATE DISEASE CASE
 ========================================================= */
 

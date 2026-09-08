@@ -1,4 +1,9 @@
+from app.api.v1.endpoints.reports import router as reports_router
 from fastapi import APIRouter
+
+from app.api.v1.endpoints.system_settings import (
+    router as system_settings_router,
+)
 
 from app.api.v1.endpoints.admin import (
     router as admin_router,
@@ -89,6 +94,12 @@ api_router.include_router(
 )
 
 api_router.include_router(
+    system_settings_router,
+    prefix="/system-settings",
+    tags=["System Settings"],
+)
+
+api_router.include_router(
     users_router,
     prefix="/users",
     tags=["Users"],
@@ -162,3 +173,5 @@ api_router.include_router(
     dispensing_router,
     tags=["Medicine Dispensing"],
 )
+
+api_router.include_router(reports_router)

@@ -30,12 +30,59 @@ router = APIRouter()
 
 
 # =========================================================
+# PERMISSION HELPERS
+# =========================================================
+
+def user_has_permission(
+    user: User,
+    permission_code: str,
+) -> bool:
+    return any(
+        permission.code
+        == permission_code
+        for role in user.roles
+        for permission
+        in role.permissions
+    )
+
+
+def can_view_sensitive_diseases(
+    user: User,
+) -> bool:
+    return user_has_permission(
+        user,
+        "SENSITIVE_DISEASE_VIEW",
+    )
+
+
+def ensure_disease_access(
+    disease,
+    current_user: User,
+) -> None:
+    if (
+        disease.is_sensitive
+        and not can_view_sensitive_diseases(
+            current_user
+        )
+    ):
+        raise HTTPException(
+            status_code=
+                status.HTTP_403_FORBIDDEN,
+            detail=(
+                "You do not have permission to "
+                "access this sensitive disease."
+            ),
+        )
+
+
+# =========================================================
 # LIST DISEASES
 # =========================================================
 
 @router.get(
     "/",
-    response_model=list[DiseaseResponse],
+    response_model=
+        list[DiseaseResponse],
 )
 def list_diseases(
     active_only: bool = Query(
@@ -50,14 +97,22 @@ def list_diseases(
         )
     ),
 ):
-    if active_only:
-        return get_active_diseases(
-            db
-        )
-
-    return get_diseases(
-        db
+    diseases = (
+        get_active_diseases(db)
+        if active_only
+        else get_diseases(db)
     )
+
+    if can_view_sensitive_diseases(
+        current_user
+    ):
+        return diseases
+
+    return [
+        disease
+        for disease in diseases
+        if not disease.is_sensitive
+    ]
 
 
 # =========================================================
@@ -91,6 +146,11 @@ def get_disease(
             detail="Disease not found.",
         )
 
+    ensure_disease_access(
+        disease,
+        current_user,
+    )
+
     return disease
 
 
@@ -101,7 +161,8 @@ def get_disease(
 @router.post(
     "/",
     response_model=DiseaseResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=
+        status.HTTP_201_CREATED,
 )
 def add_disease(
     data: DiseaseCreate,

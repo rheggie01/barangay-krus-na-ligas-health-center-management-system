@@ -4,6 +4,9 @@ import {
 
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
+import SiteFooter from "../components/SiteFooter";
+
+import "../styles/SiteFooter.css";
 
 
 function MainLayout() {
@@ -12,13 +15,15 @@ function MainLayout() {
 
       <Sidebar />
 
-      <div className="app-content">
+      <div className="app-content app-content-with-footer">
 
         <Header />
 
         <main className="page-content">
           <Outlet />
         </main>
+
+        <SiteFooter />
 
       </div>
 

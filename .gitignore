@@ -32,3 +32,8 @@ scripts/backup/backup-settings.local.json
 # Local deployment machine configuration and runtime state
 scripts/deployment/deployment-settings.local.json
 runtime/
+.profile-backup/
+.system-settings-install-backup/
+config/system-settings.json
+backend/storage/profile_photos/*
+!backend/storage/profile_photos/.gitignore

@@ -20,12 +20,20 @@ import {
   getPaginatedPatients,
 } from "../api/patientApi";
 
+import {
+  getActiveDiseases,
+} from "../api/diseaseApi";
+
 import PatientSearchSelect
   from "../components/PatientSearchSelect";
 
 import {
   useAuth,
 } from "../context/AuthContext";
+
+import {
+  useSystemSettings,
+} from "../context/SystemSettingsContext";
 
 import {
   hasPermission,
@@ -127,6 +135,7 @@ const PREDICTION_RELEVANT_FIELDS =
 
 const EMPTY_FORM = {
   patient_id: "",
+  disease_id: "",
   chief_complaint: "",
   symptoms: "",
   symptom_codes: [],
@@ -153,8 +162,6 @@ const CONSULTATION_DRAFT_MAX_AGE_MS =
 const CONSULTATION_DRAFT_KEY_PREFIX =
   "knl_consultation_draft";
 
-
-const PATIENT_RECORDS_PAGE_SIZE = 25;
 
 
 const hasConsultationDraftData = (
@@ -195,6 +202,10 @@ function Consultations() {
     user,
   } = useAuth();
 
+  const {
+    defaultPageSize,
+  } = useSystemSettings();
+
 
   const permissions =
     user?.permissions ?? [];
@@ -205,6 +216,31 @@ function Consultations() {
       permissions,
       "DISEASE_PREDICT"
     );
+
+
+  const canCreateDiagnosis =
+    hasPermission(
+      permissions,
+      "DIAGNOSIS_CREATE"
+    );
+
+  const [
+    diseases,
+    setDiseases,
+  ] = useState([]);
+
+
+  const [
+    loadingDiseases,
+    setLoadingDiseases,
+  ] = useState(false);
+
+
+  const [
+    diseaseLoadError,
+    setDiseaseLoadError,
+  ] = useState("");
+
 
   /*
    * The Patient Records table uses a server-side
@@ -233,7 +269,7 @@ function Consultations() {
     total: 0,
     total_pages: 1,
     page_size:
-      PATIENT_RECORDS_PAGE_SIZE,
+      defaultPageSize,
   });
 
 
@@ -378,6 +414,84 @@ function Consultations() {
 
 
   // =====================================================
+  // LOAD ACTIVE DISEASES
+  // =====================================================
+
+  useEffect(() => {
+    let active = true;
+
+    if (!canCreateDiagnosis) {
+      setDiseases([]);
+      setDiseaseLoadError("");
+      setLoadingDiseases(false);
+
+      return () => {
+        active = false;
+      };
+    }
+
+    const loadDiseases =
+      async () => {
+        try {
+          setLoadingDiseases(
+            true
+          );
+
+          setDiseaseLoadError(
+            ""
+          );
+
+          const data =
+            await getActiveDiseases();
+
+          if (!active) {
+            return;
+          }
+
+          setDiseases(
+            Array.isArray(data)
+              ? data
+              : []
+          );
+
+        } catch (err) {
+          if (!active) {
+            return;
+          }
+
+          console.error(
+            "Unable to load active diseases:",
+            err
+          );
+
+          setDiseases([]);
+
+          setDiseaseLoadError(
+            err?.response?.data
+              ?.detail ||
+            "Unable to load disease list."
+          );
+
+        } finally {
+          if (active) {
+            setLoadingDiseases(
+              false
+            );
+          }
+        }
+      };
+
+    loadDiseases();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    canCreateDiagnosis,
+  ]);
+
+
+  // =====================================================
   // LOAD PAGINATED PATIENT RECORDS
   // =====================================================
 
@@ -397,7 +511,7 @@ function Consultations() {
                 patientRecordsPage,
 
               page_size:
-                PATIENT_RECORDS_PAGE_SIZE,
+                defaultPageSize,
             });
 
           if (!active) {
@@ -430,7 +544,7 @@ function Consultations() {
               Number(
                 data?.page_size
               ) ||
-              PATIENT_RECORDS_PAGE_SIZE,
+              defaultPageSize,
           });
 
         } catch (err) {
@@ -465,6 +579,14 @@ function Consultations() {
     };
   }, [
     patientRecordsPage,
+    defaultPageSize,
+  ]);
+
+
+  useEffect(() => {
+    setPatientRecordsPage(1);
+  }, [
+    defaultPageSize,
   ]);
 
 
@@ -1028,6 +1150,13 @@ function Consultations() {
 
 
         const payload = {
+          disease_id:
+            formData.disease_id
+              ? Number(
+                  formData.disease_id
+                )
+              : null,
+
           chief_complaint:
             formData
               .chief_complaint
@@ -1897,6 +2026,77 @@ function Consultations() {
               />
 
             </div>
+
+
+            {canCreateDiagnosis && (
+
+              <div className="consultations-field consultations-field-full">
+
+                <label htmlFor="disease_id">
+                  Structured Disease / Surveillance Classification
+                </label>
+
+                <select
+                  id="disease_id"
+                  name="disease_id"
+                  value={
+                    formData.disease_id
+                  }
+                  onChange={
+                    handleChange
+                  }
+                  disabled={
+                    loadingDiseases
+                  }
+                >
+
+                  <option value="">
+                    {loadingDiseases
+                      ? "Loading diseases..."
+                      : "No structured disease selected"}
+                  </option>
+
+                  {diseases.map(
+                    (disease) => (
+
+                      <option
+                        key={
+                          disease.id
+                        }
+                        value={
+                          disease.id
+                        }
+                      >
+                        {disease.code}
+                        {" — "}
+                        {disease.name}
+                      </option>
+
+                    )
+                  )}
+
+                </select>
+
+                <p className="consultations-symptom-help">
+                  Optional. Selecting a structured disease
+                  automatically creates a SUSPECTED,
+                  PENDING surveillance case linked to this
+                  consultation. It will not be counted as
+                  validated surveillance data or mapping
+                  until an authorized reviewer validates it.
+                </p>
+
+                {diseaseLoadError && (
+
+                  <div className="app-message app-message-error consultations-message">
+                    {diseaseLoadError}
+                  </div>
+
+                )}
+
+              </div>
+
+            )}
 
 
             <div className="consultations-field consultations-field-full">

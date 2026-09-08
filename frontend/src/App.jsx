@@ -5,6 +5,7 @@ import {
 } from "react-router-dom";
 
 import MainLayout from "./layouts/MainLayout";
+import AboutUs from "./pages/AboutUs";
 import AuditLogs from "./pages/AuditLogs";
 import BackupRecovery from "./pages/BackupRecovery";
 import ConsultationDetails from "./pages/ConsultationDetails";
@@ -13,14 +14,17 @@ import Dashboard from "./pages/Dashboard";
 import Forecasts from "./pages/Forecasts";
 import Inventory from "./pages/Inventory";
 import Login from "./pages/Login";
+import MyProfile from "./pages/MyProfile";
 import PatientDetails from "./pages/PatientDetails";
 import Patients from "./pages/Patients";
 import Register from "./pages/Register";
 import Reports from "./pages/Reports";
 import Surveillance from "./pages/Surveillance";
+import SystemSettings from "./pages/SystemSettings";
 import Users from "./pages/Users";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import RoleProtectedRoute from "./routes/RoleProtectedRoute";
+import SystemAdminRoute from "./routes/SystemAdminRoute";
 
 import "./App.css";
 
@@ -150,6 +154,30 @@ function App() {
             <RoleProtectedRoute page="backupRecovery">
               <BackupRecovery />
             </RoleProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/system-settings"
+          element={
+            <SystemAdminRoute>
+              <SystemSettings />
+            </SystemAdminRoute>
+          }
+        />
+
+
+        <Route
+          path="/profile"
+          element={
+            <MyProfile />
+          }
+        />
+
+        <Route
+          path="/about"
+          element={
+            <AboutUs />
           }
         />
       </Route>

@@ -40,6 +40,19 @@ class User(Base):
         nullable=False,
     )
 
+    # Optional staff profile contact number.
+    contact_number: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+    )
+
+    # Only a server-generated basename is stored here.
+    # The image file itself stays outside the public web root.
+    profile_photo_filename: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
     # PENDING = never approved
     # ACTIVE = login allowed
     # INACTIVE = previously approved but access disabled

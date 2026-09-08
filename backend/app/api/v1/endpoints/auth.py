@@ -1,5 +1,10 @@
 from datetime import datetime, timedelta, timezone
+import base64
+import binascii
+from pathlib import Path
+from uuid import uuid4
 from fastapi import Response
+from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.models.auth_session import AuthSession
 from app.core.security import generate_refresh_token, hash_refresh_token
@@ -10,7 +15,7 @@ from fastapi import (
     Request,
     status,
 )
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
@@ -26,6 +31,8 @@ from app.models.user import User
 from app.schemas.auth import (
     CurrentUserResponse,
     LoginRequest,
+    ProfilePhotoUploadRequest,
+    ProfileUpdateRequest,
     RegisterRequest,
     RegisterResponse,
     TokenResponse,
@@ -40,6 +47,96 @@ from app.services.audit_log_service import (
 
 
 router = APIRouter()
+
+
+PROFILE_PHOTO_DIRECTORY = (
+    Path(__file__).resolve().parents[4]
+    / "storage"
+    / "profile_photos"
+)
+MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024
+
+PROFILE_PHOTO_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
+
+
+def _detect_profile_photo_extension(
+    photo_bytes: bytes,
+) -> str | None:
+    if (
+        len(photo_bytes) >= 3
+        and photo_bytes[:3] == b"\xff\xd8\xff"
+    ):
+        return ".jpg"
+
+    if photo_bytes.startswith(
+        b"\x89PNG\r\n\x1a\n"
+    ):
+        return ".png"
+
+    if (
+        len(photo_bytes) >= 12
+        and photo_bytes[:4] == b"RIFF"
+        and photo_bytes[8:12] == b"WEBP"
+    ):
+        return ".webp"
+
+    return None
+
+
+def _delete_profile_photo_file(
+    filename: str | None,
+) -> None:
+    if not filename:
+        return
+
+    safe_name = Path(filename).name
+
+    if safe_name != filename:
+        return
+
+    path = (
+        PROFILE_PHOTO_DIRECTORY
+        / safe_name
+    )
+
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _current_user_response(
+    user: User,
+) -> CurrentUserResponse:
+    roles = sorted({
+        role.name
+        for role in user.roles
+    })
+
+    permissions = sorted({
+        permission.code
+        for role in user.roles
+        for permission in role.permissions
+    })
+
+    return CurrentUserResponse(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        contact_number=user.contact_number,
+        has_profile_photo=bool(
+            user.profile_photo_filename
+        ),
+        is_active=user.is_active,
+        roles=roles,
+        permissions=permissions,
+    )
 
 
 def _utcnow_naive() -> datetime:
@@ -532,38 +629,355 @@ def get_me(
         get_current_user
     ),
 ):
-    # -----------------------------------------------------
-    # ROLES
-    # -----------------------------------------------------
-
-    roles = sorted({
-        role.name
-        for role in current_user.roles
-    })
+    return _current_user_response(
+        current_user
+    )
 
 
-    # -----------------------------------------------------
-    # PERMISSIONS
-    # -----------------------------------------------------
+# =========================================================
+# UPDATE OWN PROFILE
+# =========================================================
 
-    permissions = sorted({
-        permission.code
-        for role in current_user.roles
-        for permission in role.permissions
-    })
+@router.patch(
+    "/profile",
+    response_model=CurrentUserResponse,
+)
+def update_own_profile(
+    data: ProfileUpdateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        get_current_user
+    ),
+):
+    normalized_email = (
+        str(data.email)
+        .strip()
+        .lower()
+    )
+
+    existing_email = db.scalar(
+        select(User).where(
+            func.lower(User.email)
+            == normalized_email,
+            User.id != current_user.id,
+        )
+    )
+
+    if existing_email is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Email address is already "
+                "used by another account."
+            ),
+        )
+
+    changed_fields = []
+
+    if current_user.first_name != data.first_name:
+        changed_fields.append("first name")
+
+    if current_user.last_name != data.last_name:
+        changed_fields.append("last name")
+
+    if current_user.email != normalized_email:
+        changed_fields.append("email")
+
+    if current_user.contact_number != data.contact_number:
+        changed_fields.append("contact number")
+
+    current_user.first_name = data.first_name
+    current_user.last_name = data.last_name
+    current_user.email = normalized_email
+    current_user.contact_number = data.contact_number
+
+    if changed_fields:
+        create_audit_log(
+            db,
+            action="PROFILE_UPDATED",
+            module="PROFILE",
+            user=current_user,
+            record_id=current_user.id,
+            subject_label_snapshot=(
+                f"@{current_user.username}"
+            ),
+            description=(
+                "Updated own profile fields: "
+                + ", ".join(changed_fields)
+                + "."
+            ),
+            ip_address=get_request_ip(
+                request
+            ),
+        )
+
+    try:
+        db.commit()
+        db.refresh(current_user)
+    except Exception:
+        db.rollback()
+        raise
+
+    return _current_user_response(
+        current_user
+    )
 
 
-    # -----------------------------------------------------
-    # RESPONSE
-    # -----------------------------------------------------
+# =========================================================
+# GET OWN PROFILE PHOTO
+# =========================================================
 
-    return CurrentUserResponse(
-        id=current_user.id,
-        username=current_user.username,
-        email=current_user.email,
-        first_name=current_user.first_name,
-        last_name=current_user.last_name,
-        is_active=current_user.is_active,
-        roles=roles,
-        permissions=permissions,
+@router.get(
+    "/profile-photo",
+)
+def get_own_profile_photo(
+    current_user: User = Depends(
+        get_current_user
+    ),
+):
+    filename = current_user.profile_photo_filename
+
+    if not filename:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No profile photo is set.",
+        )
+
+    safe_name = Path(filename).name
+
+    if safe_name != filename:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Profile photo is unavailable.",
+        )
+
+    path = PROFILE_PHOTO_DIRECTORY / safe_name
+
+    if not path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Profile photo is unavailable.",
+        )
+
+    media_type = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }.get(
+        path.suffix.lower(),
+        "application/octet-stream",
+    )
+
+    return FileResponse(
+        path=str(path),
+        media_type=media_type,
+        filename=None,
+    )
+
+
+# =========================================================
+# UPDATE OWN PROFILE PHOTO
+# =========================================================
+
+@router.put(
+    "/profile-photo",
+    response_model=CurrentUserResponse,
+)
+def update_own_profile_photo(
+    data: ProfilePhotoUploadRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        get_current_user
+    ),
+):
+    declared_type = (
+        data.content_type
+        .strip()
+        .lower()
+    )
+
+    declared_extension = PROFILE_PHOTO_TYPES.get(
+        declared_type
+    )
+
+    if declared_extension is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Profile photo must be "
+                "JPG, PNG, or WebP."
+            ),
+        )
+
+    try:
+        photo_bytes = base64.b64decode(
+            data.data_base64,
+            validate=True,
+        )
+    except (
+        binascii.Error,
+        ValueError,
+    ) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid profile photo data.",
+        ) from exc
+
+    if not photo_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Profile photo cannot be empty.",
+        )
+
+    if len(photo_bytes) > MAX_PROFILE_PHOTO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Profile photo must not exceed "
+                "2 MB."
+            ),
+        )
+
+    detected_extension = _detect_profile_photo_extension(
+        photo_bytes
+    )
+
+    if (
+        detected_extension is None
+        or detected_extension != declared_extension
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "The uploaded file does not "
+                "match the selected image type."
+            ),
+        )
+
+    PROFILE_PHOTO_DIRECTORY.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    new_filename = (
+        f"user-{current_user.id}-"
+        f"{uuid4().hex}"
+        f"{detected_extension}"
+    )
+
+    new_path = (
+        PROFILE_PHOTO_DIRECTORY
+        / new_filename
+    )
+
+    old_filename = (
+        current_user.profile_photo_filename
+    )
+
+    try:
+        new_path.write_bytes(
+            photo_bytes
+        )
+
+        current_user.profile_photo_filename = (
+            new_filename
+        )
+
+        create_audit_log(
+            db,
+            action="PROFILE_PHOTO_UPDATED",
+            module="PROFILE",
+            user=current_user,
+            record_id=current_user.id,
+            subject_label_snapshot=(
+                f"@{current_user.username}"
+            ),
+            description=(
+                "Updated own profile photo."
+            ),
+            ip_address=get_request_ip(
+                request
+            ),
+        )
+
+        db.commit()
+        db.refresh(current_user)
+
+    except Exception:
+        db.rollback()
+
+        try:
+            new_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+        raise
+
+    _delete_profile_photo_file(
+        old_filename
+    )
+
+    return _current_user_response(
+        current_user
+    )
+
+
+# =========================================================
+# REMOVE OWN PROFILE PHOTO
+# =========================================================
+
+@router.delete(
+    "/profile-photo",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_own_profile_photo(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        get_current_user
+    ),
+):
+    old_filename = (
+        current_user.profile_photo_filename
+    )
+
+    if not old_filename:
+        return Response(
+            status_code=status.HTTP_204_NO_CONTENT
+        )
+
+    current_user.profile_photo_filename = None
+
+    create_audit_log(
+        db,
+        action="PROFILE_PHOTO_REMOVED",
+        module="PROFILE",
+        user=current_user,
+        record_id=current_user.id,
+        subject_label_snapshot=(
+            f"@{current_user.username}"
+        ),
+        description=(
+            "Removed own profile photo."
+        ),
+        ip_address=get_request_ip(
+            request
+        ),
+    )
+
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    _delete_profile_photo_file(
+        old_filename
+    )
+
+    return Response(
+        status_code=status.HTTP_204_NO_CONTENT
     )
