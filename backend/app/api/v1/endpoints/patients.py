@@ -2,8 +2,10 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Query,
     status,
 )
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
@@ -18,6 +20,7 @@ from app.schemas.patient import (
 )
 from app.services.patient_service import (
     create_patient,
+    get_paginated_patients,
     get_patient_by_id,
     get_patients,
     update_patient,
@@ -27,8 +30,19 @@ from app.services.patient_service import (
 router = APIRouter()
 
 
+class PatientPageResponse(BaseModel):
+    items: list[PatientResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
 # =========================================================
 # LIST PATIENTS
+#
+# Kept for backward compatibility with other pages that
+# currently expect a plain array, including Consultations.
 # =========================================================
 
 @router.get(
@@ -44,6 +58,71 @@ def list_patients(
     ),
 ):
     return get_patients(db)
+
+
+# =========================================================
+# PAGINATED PATIENT LIST
+# =========================================================
+
+@router.get(
+    "/paginated",
+    response_model=PatientPageResponse,
+)
+def list_paginated_patients(
+    page: int = Query(
+        default=1,
+        ge=1,
+    ),
+    page_size: int = Query(
+        default=25,
+        ge=1,
+        le=100,
+    ),
+    search: str | None = Query(
+        default=None,
+        max_length=120,
+    ),
+    gender: str | None = Query(
+        default=None,
+    ),
+    category: str | None = Query(
+        default=None,
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_permission(
+            "PATIENT_VIEW"
+        )
+    ),
+):
+    items, total = (
+        get_paginated_patients(
+            db,
+            page=page,
+            page_size=page_size,
+            search=search,
+            gender=gender,
+            category=category,
+        )
+    )
+
+    total_pages = max(
+        1,
+        (
+            total
+            + page_size
+            - 1
+        )
+        // page_size,
+    )
+
+    return PatientPageResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
 
 
 # =========================================================

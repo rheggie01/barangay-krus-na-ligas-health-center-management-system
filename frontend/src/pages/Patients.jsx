@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
 } from "react";
 
@@ -9,10 +8,11 @@ import { Link } from "react-router-dom";
 
 import {
   createPatient,
-  getPatients,
+  getPaginatedPatients,
 } from "../api/patientApi";
 
 import "../styles/Patients.css";
+import "../styles/PatientsPagination.css";
 
 
 /* =========================================================
@@ -21,6 +21,9 @@ import "../styles/Patients.css";
 
 const BARANGAY_NAME = "Krus na Ligas";
 const CITY_NAME = "Quezon City";
+
+
+const PAGE_SIZE = 25;
 
 
 /* =========================================================
@@ -287,62 +290,6 @@ function calculateAge(dateOfBirth) {
 
 
 /* =========================================================
-   CATEGORY FILTER
-========================================================= */
-
-function matchesPatientCategory(
-  patient,
-  category
-) {
-  if (!category) {
-    return true;
-  }
-
-  /*
-   * PWD is not determined by age.
-   * It must come from the patient record.
-   */
-  if (category === "PWD") {
-    return patient?.is_pwd === true;
-  }
-
-  const age = calculateAge(
-    patient?.date_of_birth
-  );
-
-  if (age == null) {
-    return false;
-  }
-
-  switch (category) {
-    case "TODDLER":
-      return (
-        age >= 0 &&
-        age <= 4
-      );
-
-    case "MINOR":
-      return (
-        age >= 5 &&
-        age <= 17
-      );
-
-    case "ADULT":
-      return (
-        age >= 18 &&
-        age <= 59
-      );
-
-    case "SENIOR":
-      return age >= 60;
-
-    default:
-      return true;
-  }
-}
-
-
-/* =========================================================
    PATIENTS PAGE
 ========================================================= */
 
@@ -355,6 +302,22 @@ function Patients() {
     patients,
     setPatients,
   ] = useState([]);
+
+
+  const [
+    page,
+    setPage,
+  ] = useState(1);
+
+
+  const [
+    pagination,
+    setPagination,
+  ] = useState({
+    total: 0,
+    total_pages: 1,
+    page_size: PAGE_SIZE,
+  });
 
 
   /* =======================================================
@@ -497,13 +460,51 @@ function Patients() {
         setError("");
 
         const data =
-          await getPatients();
+          await getPaginatedPatients({
+            page,
+            page_size:
+              PAGE_SIZE,
+
+            category:
+              appliedFilters.category ||
+              undefined,
+
+            gender:
+              appliedFilters.gender ||
+              undefined,
+
+            search:
+              appliedFilters.search ||
+              undefined,
+          });
 
         setPatients(
-          Array.isArray(data)
-            ? data
+          Array.isArray(
+            data?.items
+          )
+            ? data.items
             : []
         );
+
+        setPagination({
+          total:
+            Number(
+              data?.total
+            ) || 0,
+
+          total_pages:
+            Math.max(
+              Number(
+                data?.total_pages
+              ) || 1,
+              1
+            ),
+
+          page_size:
+            Number(
+              data?.page_size
+            ) || PAGE_SIZE,
+        });
 
       } catch (err) {
         console.error(
@@ -521,7 +522,10 @@ function Patients() {
       } finally {
         setLoading(false);
       }
-    }, []);
+    }, [
+      page,
+      appliedFilters,
+    ]);
 
 
   useEffect(() => {
@@ -652,7 +656,11 @@ function Patients() {
 
         setShowForm(false);
 
-        await loadPatients();
+        if (page === 1) {
+          await loadPatients();
+        } else {
+          setPage(1);
+        }
 
         setSuccess(
           "Patient registered successfully."
@@ -707,6 +715,8 @@ function Patients() {
   ) => {
     event.preventDefault();
 
+    setPage(1);
+
     setAppliedFilters({
       category:
         filterForm.category,
@@ -727,6 +737,8 @@ function Patients() {
   ======================================================= */
 
   const clearFilters = () => {
+    setPage(1);
+
     setFilterForm({
       ...EMPTY_FILTERS,
     });
@@ -738,97 +750,11 @@ function Patients() {
 
 
   /* =======================================================
-     FILTERED PATIENTS
+     SERVER-SIDE RESULT SET
   ======================================================= */
 
-  const filteredPatients =
-    useMemo(() => {
-      const search =
-        appliedFilters
-          .search
-          .trim()
-          .toLowerCase();
-
-      return patients.filter(
-        (patient) => {
-          /* -------------------------------------------
-             CATEGORY
-          ------------------------------------------- */
-
-          if (
-            !matchesPatientCategory(
-              patient,
-              appliedFilters.category
-            )
-          ) {
-            return false;
-          }
-
-
-          /* -------------------------------------------
-             GENDER
-          ------------------------------------------- */
-
-          if (
-            appliedFilters.gender &&
-            patient.sex !==
-              appliedFilters.gender
-          ) {
-            return false;
-          }
-
-
-          /* -------------------------------------------
-             SEARCH
-
-             ONLY SEARCHES:
-             - Patient Code
-             - First Name
-             - Last Name
-             - Street
-             - Sex
-             - Civil Status
-          ------------------------------------------- */
-
-          if (search) {
-            const searchableValues = [
-              patient.patient_code,
-              patient.first_name,
-              patient.last_name,
-              patient.street,
-              patient.sex,
-              patient.civil_status,
-            ];
-
-
-            const matchesSearch =
-              searchableValues.some(
-                (value) =>
-                  String(
-                    value || ""
-                  )
-                    .toLowerCase()
-                    .includes(
-                      search
-                    )
-              );
-
-
-            if (
-              !matchesSearch
-            ) {
-              return false;
-            }
-          }
-
-
-          return true;
-        }
-      );
-    }, [
-      patients,
-      appliedFilters,
-    ]);
+  const displayedPatients =
+    patients;
 
 
   /* =======================================================
@@ -841,6 +767,108 @@ function Patients() {
       appliedFilters.gender ||
       appliedFilters.search
     );
+
+
+  /* =======================================================
+     PAGINATION HELPERS
+  ======================================================= */
+
+  const getVisiblePages = () => {
+    const totalPages =
+      Math.max(
+        pagination.total_pages || 1,
+        1
+      );
+
+    if (totalPages <= 7) {
+      return Array.from(
+        {
+          length: totalPages,
+        },
+        (_, index) =>
+          index + 1
+      );
+    }
+
+    /*
+     * Examples:
+     *
+     * Page 1:
+     * 1 2 3 ... 61
+     *
+     * Middle:
+     * 1 ... 29 30 31 ... 61
+     *
+     * Near end:
+     * 1 ... 59 60 61
+     */
+
+    if (page <= 3) {
+      return [
+        1,
+        2,
+        3,
+        4,
+        "...",
+        totalPages,
+      ];
+    }
+
+    if (
+      page >=
+      totalPages - 2
+    ) {
+      return [
+        1,
+        "...",
+        totalPages - 3,
+        totalPages - 2,
+        totalPages - 1,
+        totalPages,
+      ];
+    }
+
+    return [
+      1,
+      "...",
+      page - 1,
+      page,
+      page + 1,
+      "...",
+      totalPages,
+    ];
+  };
+
+
+  const goToPage = (
+    requestedPage
+  ) => {
+    const totalPages =
+      Math.max(
+        pagination.total_pages || 1,
+        1
+      );
+
+    const safePage =
+      Math.min(
+        Math.max(
+          requestedPage,
+          1
+        ),
+        totalPages
+      );
+
+    if (
+      safePage === page ||
+      loading
+    ) {
+      return;
+    }
+
+    setPage(
+      safePage
+    );
+  };
 
 
   /* =======================================================
@@ -1258,7 +1286,10 @@ function Patients() {
           PATIENT RECORDS
       ==================================================== */}
 
-      <section className="patients-card">
+      <section
+        id="patient-records"
+        className="patients-card"
+      >
 
         <div className="patients-section-header">
 
@@ -1277,19 +1308,18 @@ function Patients() {
 
           <span className="patients-count">
 
-            {filteredPatients.length}{" "}
+            {pagination.total}{" "}
 
-            {filteredPatients.length === 1
+            {pagination.total === 1
               ? "record"
               : "records"}
 
-            {filtersActive &&
-              filteredPatients.length !==
-                patients.length && (
-                <>
-                  {" "}of {patients.length}
-                </>
-              )}
+            {pagination.total > 0 && (
+              <>
+                {" · "}Page {page} of{" "}
+                {pagination.total_pages}
+              </>
+            )}
 
           </span>
 
@@ -1405,7 +1435,8 @@ function Patients() {
             Loading patients...
           </div>
 
-        ) : patients.length === 0 ? (
+        ) : pagination.total === 0 &&
+          !filtersActive ? (
 
           <div className="patients-empty">
 
@@ -1420,7 +1451,7 @@ function Patients() {
 
           </div>
 
-        ) : filteredPatients.length === 0 ? (
+        ) : pagination.total === 0 ? (
 
           <div className="patients-empty">
 
@@ -1513,7 +1544,7 @@ function Patients() {
 
               <tbody>
 
-                {filteredPatients.map(
+                {displayedPatients.map(
                   (patient) => {
                     const age =
                       calculateAge(
@@ -1649,6 +1680,158 @@ function Patients() {
             </table>
 
           </div>
+
+        )}
+
+
+        {!loading &&
+          pagination.total > 0 && (
+
+          <nav
+            className="patients-pagination"
+            aria-label="Patient records pagination"
+          >
+
+            <div className="patients-pagination-summary">
+              Showing{" "}
+              <strong>
+                {
+                  (
+                    (page - 1) *
+                    pagination.page_size
+                  ) + 1
+                }
+                {"–"}
+                {
+                  Math.min(
+                    page *
+                      pagination.page_size,
+                    pagination.total
+                  )
+                }
+              </strong>
+              {" "}of{" "}
+              <strong>
+                {pagination.total}
+              </strong>
+              {" "}records
+            </div>
+
+
+            <div className="patients-pagination-controls">
+
+              <button
+                type="button"
+                className="patients-pagination-nav"
+                disabled={
+                  page <= 1 ||
+                  loading
+                }
+                onClick={() =>
+                  goToPage(
+                    page - 1
+                  )
+                }
+                aria-label="Go to previous page"
+              >
+                <span aria-hidden="true">
+                  ‹
+                </span>
+                Back
+              </button>
+
+
+              <div
+                className="patients-pagination-pages"
+                aria-label="Page numbers"
+              >
+
+                {getVisiblePages().map(
+                  (
+                    item,
+                    index
+                  ) => {
+
+                    if (
+                      item === "..."
+                    ) {
+                      return (
+                        <span
+                          key={
+                            `ellipsis-${index}`
+                          }
+                          className="patients-pagination-ellipsis"
+                          aria-hidden="true"
+                        >
+                          …
+                        </span>
+                      );
+                    }
+
+
+                    const isCurrent =
+                      item === page;
+
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        className={
+                          `patients-pagination-page${
+                            isCurrent
+                              ? " patients-pagination-page-active"
+                              : ""
+                          }`
+                        }
+                        onClick={() =>
+                          goToPage(
+                            item
+                          )
+                        }
+                        aria-label={
+                          isCurrent
+                            ? `Current page, page ${item}`
+                            : `Go to page ${item}`
+                        }
+                        aria-current={
+                          isCurrent
+                            ? "page"
+                            : undefined
+                        }
+                      >
+                        {item}
+                      </button>
+                    );
+                  }
+                )}
+
+              </div>
+
+
+              <button
+                type="button"
+                className="patients-pagination-nav"
+                disabled={
+                  page >=
+                    pagination.total_pages ||
+                  loading
+                }
+                onClick={() =>
+                  goToPage(
+                    page + 1
+                  )
+                }
+                aria-label="Go to next page"
+              >
+                Next
+                <span aria-hidden="true">
+                  ›
+                </span>
+              </button>
+
+            </div>
+
+          </nav>
 
         )}
 

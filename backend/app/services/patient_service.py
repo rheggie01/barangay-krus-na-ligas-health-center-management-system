@@ -1,6 +1,10 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import (
+    func,
+    or_,
+    select,
+)
 from sqlalchemy.orm import Session
 
 from app.models.patient import Patient
@@ -23,6 +27,35 @@ def _clean_optional_text(
     cleaned = value.strip()
 
     return cleaned or None
+
+
+def _years_ago(
+    reference: date,
+    years: int,
+) -> date:
+    """
+    Return the date exactly N calendar years before reference.
+
+    Feb. 29 is normalized to Feb. 28 when the target year
+    is not a leap year.
+    """
+    try:
+        return reference.replace(
+            year=(
+                reference.year
+                - years
+            )
+        )
+
+    except ValueError:
+        return reference.replace(
+            year=(
+                reference.year
+                - years
+            ),
+            month=2,
+            day=28,
+        )
 
 
 # =========================================================
@@ -168,6 +201,8 @@ def create_patient(
 
 # =========================================================
 # GET ALL PATIENTS
+#
+# Kept for pages that still need the legacy array response.
 # =========================================================
 
 def get_patients(
@@ -179,6 +214,197 @@ def get_patients(
             Patient.created_at.desc()
         )
     ).all()
+
+
+# =========================================================
+# GET PAGINATED PATIENTS
+# =========================================================
+
+def get_paginated_patients(
+    db: Session,
+    *,
+    page: int = 1,
+    page_size: int = 25,
+    search: str | None = None,
+    gender: str | None = None,
+    category: str | None = None,
+):
+    conditions = []
+
+
+    # -----------------------------------------------------
+    # SEARCH
+    # -----------------------------------------------------
+
+    if search:
+        cleaned_search = (
+            search.strip()
+        )
+
+        if cleaned_search:
+            search_value = (
+                f"%{cleaned_search}%"
+            )
+
+            conditions.append(
+                or_(
+                    Patient.patient_code.ilike(
+                        search_value
+                    ),
+                    Patient.first_name.ilike(
+                        search_value
+                    ),
+                    Patient.last_name.ilike(
+                        search_value
+                    ),
+                    Patient.street.ilike(
+                        search_value
+                    ),
+                    Patient.sex.ilike(
+                        search_value
+                    ),
+                    Patient.civil_status.ilike(
+                        search_value
+                    ),
+                )
+            )
+
+
+    # -----------------------------------------------------
+    # GENDER
+    # -----------------------------------------------------
+
+    if gender:
+        conditions.append(
+            Patient.sex
+            == gender
+        )
+
+
+    # -----------------------------------------------------
+    # CATEGORY
+    # -----------------------------------------------------
+
+    if category:
+        today = date.today()
+
+        if category == "PWD":
+            conditions.append(
+                Patient.is_pwd.is_(
+                    True
+                )
+            )
+
+        elif category == "TODDLER":
+            conditions.extend([
+                Patient.date_of_birth
+                > _years_ago(
+                    today,
+                    5,
+                ),
+
+                Patient.date_of_birth
+                <= today,
+            ])
+
+        elif category == "MINOR":
+            conditions.extend([
+                Patient.date_of_birth
+                <= _years_ago(
+                    today,
+                    5,
+                ),
+
+                Patient.date_of_birth
+                > _years_ago(
+                    today,
+                    18,
+                ),
+            ])
+
+        elif category == "ADULT":
+            conditions.extend([
+                Patient.date_of_birth
+                <= _years_ago(
+                    today,
+                    18,
+                ),
+
+                Patient.date_of_birth
+                > _years_ago(
+                    today,
+                    60,
+                ),
+            ])
+
+        elif category == "SENIOR":
+            conditions.append(
+                Patient.date_of_birth
+                <= _years_ago(
+                    today,
+                    60,
+                )
+            )
+
+
+    # -----------------------------------------------------
+    # TOTAL COUNT
+    # -----------------------------------------------------
+
+    count_statement = (
+        select(
+            func.count(
+                Patient.id
+            )
+        )
+    )
+
+    if conditions:
+        count_statement = (
+            count_statement.where(
+                *conditions
+            )
+        )
+
+    total = (
+        db.scalar(
+            count_statement
+        )
+        or 0
+    )
+
+
+    # -----------------------------------------------------
+    # PAGE DATA
+    # -----------------------------------------------------
+
+    statement = (
+        select(Patient)
+    )
+
+    if conditions:
+        statement = (
+            statement.where(
+                *conditions
+            )
+        )
+
+    offset = (
+        page - 1
+    ) * page_size
+
+    items = db.scalars(
+        statement
+        .order_by(
+            Patient.created_at.desc(),
+            Patient.id.desc(),
+        )
+        .offset(offset)
+        .limit(page_size)
+    ).all()
+
+
+    return items, total
 
 
 # =========================================================
