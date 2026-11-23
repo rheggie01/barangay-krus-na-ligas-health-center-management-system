@@ -107,6 +107,22 @@ def get_user_role_names(
     )
 
 
+# KNL_RESTRICTED_DIAGNOSIS_GUARD_V1
+# Restricted is a classification, not a disease diagnosis. Fail closed when
+# no Disease row is linked (instead of relying only on disease.is_sensitive).
+def is_restricted_consultation(consultation) -> bool:
+    raw = str(getattr(consultation, "diagnosis", "") or "").strip().upper()
+    return raw in {"RESTRICTED", "RESTRICTED SENSITIVE RECORD"}
+
+
+def enforce_restricted_consultation_access(consultation, user: User) -> None:
+    if is_restricted_consultation(consultation) and not can_view_sensitive_diseases(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this sensitive health record.",
+        )
+
+
 def get_consultation_disease(
     db: Session,
     consultation,
@@ -167,6 +183,9 @@ def consultation_response_for_user(
     consultation,
     current_user: User,
 ) -> ConsultationResponse:
+    enforce_restricted_consultation_access(consultation, current_user)
+    ensure_disease_access(get_consultation_disease(db, consultation), current_user)
+
     response = (
         ConsultationResponse
         .model_validate(
@@ -239,6 +258,13 @@ def list_patient_consultations(
         )
         for consultation
         in consultations
+        if can_view_sensitive_diseases(current_user)
+        or (
+            not is_restricted_consultation(consultation)
+            and not bool(
+                getattr(get_consultation_disease(db, consultation), "is_sensitive", False)
+            )
+        )
     ]
 
 
@@ -301,6 +327,15 @@ def add_consultation(
                 "You do not have permission "
                 "to create a diagnosis."
             ),
+        )
+
+    if (
+        str(data.diagnosis or "").strip().upper() == "RESTRICTED"
+        and not can_view_sensitive_diseases(current_user)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Restricted diagnoses require sensitive-disease access.",
         )
 
     disease = None
@@ -546,6 +581,9 @@ def consultation_report(
     rows = []
 
     for consultation in consultations:
+        if is_restricted_consultation(consultation) and not can_view_sensitive:
+            continue
+
         disease = (
             get_consultation_disease(
                 db,
@@ -682,6 +720,7 @@ def view_consultation(
         consultation,
     )
 
+    enforce_restricted_consultation_access(consultation, current_user)
     ensure_disease_access(
         disease,
         current_user,
@@ -730,6 +769,7 @@ def edit_consultation(
         )
     )
 
+    enforce_restricted_consultation_access(consultation, current_user)
     ensure_disease_access(
         current_disease,
         current_user,
@@ -751,6 +791,15 @@ def edit_consultation(
                 "You do not have permission "
                 "to create or modify a diagnosis."
             ),
+        )
+
+    if (
+        str(data.diagnosis or "").strip().upper() == "RESTRICTED"
+        and not can_view_sensitive_diseases(current_user)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Restricted diagnoses require sensitive-disease access.",
         )
 
     if data.disease_id is not None:

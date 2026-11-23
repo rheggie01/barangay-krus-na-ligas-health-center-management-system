@@ -20,6 +20,9 @@ from app.models.disease_case import DiseaseCase
 
 from app.models.inventory_transaction import InventoryTransaction
 from app.models.medicine import Medicine
+from app.models.medicine_dispensing import MedicineDispensing
+from app.models.disease_prediction_log import DiseasePredictionLog
+
 
 from app.models.patient import Patient
 from app.models.patient_history import PatientMedicalHistory
@@ -57,4 +60,6 @@ __all__ = [
     # Medicine / Inventory
     "Medicine",
     "InventoryTransaction",
+    "MedicineDispensing",
+    "DiseasePredictionLog"
 ]
