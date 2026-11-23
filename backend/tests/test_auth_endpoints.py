@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from starlette.requests import Request
 
 from app.api.v1.endpoints import auth
@@ -79,6 +79,7 @@ def test_login_failure_returns_401_and_writes_audit(monkeypatch):
         auth.login(
             credentials=credentials,
             request=request(),
+            response=Response(),
             db=db,
         )
 
@@ -119,6 +120,7 @@ def test_login_success_returns_bearer_token_and_writes_audit(monkeypatch):
             password="Password123!",
         ),
         request=request(),
+        response=Response(),
         db=db,
     )
 

@@ -181,7 +181,6 @@ DEFAULT_ROLES = {
         "AUDIT_VIEW",
         "MEDICINE_DISPENSE",
         "DISEASE_CASE_CREATE",
-        "DISEASE_CASE_VALIDATE",
     ],
 
     "DOCTOR": [
