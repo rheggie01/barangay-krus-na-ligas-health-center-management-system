@@ -8,6 +8,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
+from app.ml.services.explainability_service import explain_prediction
+
 from app.ml.config import (
     DISEASE_CLASSES,
     SYMPTOM_CODES,
@@ -494,7 +496,15 @@ def predict_disease(
         )
     )
 
+    explanation = explain_prediction(
+        model,
+        frame,
+        top_result["disease_code"],
+    )
+
     return {
+        "explanation": explanation,
+
         "predicted_disease_code":
             top_result[
                 "disease_code"

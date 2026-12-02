@@ -19,93 +19,10 @@ from app.models.disease import Disease
 from app.models.disease_case import (
     DiseaseCase,
 )
-from app.models.medicine import Medicine
 from app.models.patient import Patient
 from app.services.surveillance_service import (
     get_disease_case_counts,
 )
-
-
-def _get_total_stock(
-    medicine: Medicine,
-) -> int:
-    if (
-        medicine.units_per_package
-        is not None
-    ):
-        return (
-            medicine.package_stock
-            * medicine.units_per_package
-            + medicine.loose_stock
-        )
-
-    return (
-        medicine.package_stock
-        + medicine.loose_stock
-    )
-
-
-def _get_stock_status(
-    medicine: Medicine,
-) -> str:
-    stock = _get_total_stock(
-        medicine
-    )
-
-    if stock <= 0:
-        return "OUT OF STOCK"
-
-    if (
-        stock
-        <= medicine.reorder_level
-    ):
-        return "LOW STOCK"
-
-    return "IN STOCK"
-
-
-def _get_stock_display(
-    medicine: Medicine,
-) -> str:
-    parts = []
-
-    if (
-        medicine.package_stock
-        > 0
-    ):
-        package_label = (
-            medicine.package_unit
-            or "package"
-        )
-
-        parts.append(
-            f"{medicine.package_stock} "
-            f"{package_label}"
-        )
-
-    if (
-        medicine.loose_stock
-        > 0
-    ):
-        loose_label = (
-            medicine.dispensing_unit
-            or "piece"
-        )
-
-        parts.append(
-            f"{medicine.loose_stock} "
-            f"{loose_label}"
-        )
-
-    if not parts:
-        return (
-            f"0 "
-            f"{medicine.dispensing_unit}"
-        )
-
-    return " + ".join(
-        parts
-    )
 
 
 def _week_bounds(
@@ -290,7 +207,6 @@ def _get_consultation_activity(
 
 def get_dashboard_summary(
     db: Session,
-    include_inventory: bool = True,
     include_surveillance: bool = True,
 ):
     today = date.today()
@@ -394,81 +310,6 @@ def get_dashboard_summary(
         )
         or 0
     )
-
-    # =====================================================
-    # MEDICINE INVENTORY
-    # =====================================================
-
-    medicines = []
-
-    if include_inventory:
-        medicines = db.scalars(
-            select(Medicine)
-            .where(
-                Medicine
-                .is_active
-                .is_(True)
-            )
-            .order_by(
-                Medicine.name.asc()
-            )
-        ).all()
-
-    active_medicines = len(
-        medicines
-    )
-
-    low_stock_list = []
-
-    low_stock_count = 0
-    out_of_stock_count = 0
-
-    for medicine in medicines:
-        stock_status = (
-            _get_stock_status(
-                medicine
-            )
-        )
-
-        if (
-            stock_status
-            == "LOW STOCK"
-        ):
-            low_stock_count += 1
-
-        if (
-            stock_status
-            == "OUT OF STOCK"
-        ):
-            out_of_stock_count += 1
-
-        if (
-            stock_status
-            in {
-                "LOW STOCK",
-                "OUT OF STOCK",
-            }
-        ):
-            low_stock_list.append(
-                {
-                    "medicine_id":
-                        medicine.id,
-
-                    "code":
-                        medicine.code,
-
-                    "name":
-                        medicine.name,
-
-                    "stock_display":
-                        _get_stock_display(
-                            medicine
-                        ),
-
-                    "status":
-                        stock_status,
-                }
-            )
 
     # =====================================================
     # DISEASE CASES THIS WEEK
@@ -585,20 +426,8 @@ def get_dashboard_summary(
         "consultations_this_week":
             consultations_this_week,
 
-        "active_medicines":
-            active_medicines,
-
-        "low_stock_medicines":
-            low_stock_count,
-
-        "out_of_stock_medicines":
-            out_of_stock_count,
-
         "disease_cases_this_week":
             disease_cases,
-
-        "low_stock_list":
-            low_stock_list,
 
         "recent_consultations":
             recent_consultations,

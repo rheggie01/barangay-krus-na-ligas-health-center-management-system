@@ -29,8 +29,6 @@ REPORT_PERMISSION_MAP = {
     "PATIENT_REGISTRY": "PATIENT_VIEW",
     "CONSULTATION_REPORT": "PATIENT_VIEW",
     "DISEASE_SURVEILLANCE": "SURVEILLANCE_VIEW",
-    "MEDICINE_INVENTORY": "INVENTORY_VIEW",
-    "STOCK_MOVEMENT": "INVENTORY_VIEW",
     "FORECAST_REPORT": "FORECAST_VIEW",
 }
 
@@ -46,8 +44,6 @@ class ReportAuditRequest(BaseModel):
         "PATIENT_REGISTRY",
         "CONSULTATION_REPORT",
         "DISEASE_SURVEILLANCE",
-        "MEDICINE_INVENTORY",
-        "STOCK_MOVEMENT",
         "FORECAST_REPORT",
     ]
 
@@ -64,14 +60,8 @@ class ReportAuditRequest(BaseModel):
         "SENSITIVE",
     ] | None = None
 
-    stock_transaction_type: str | None = Field(
-        default=None,
-        max_length=50,
-    )
-
     forecast_scope: Literal[
         "DISEASE",
-        "MEDICINE",
     ] | None = None
 
     forecast_code: str | None = Field(
@@ -165,12 +155,6 @@ def _build_description(
         details.append(
             "surveillance_scope="
             f"{data.surveillance_scope}"
-        )
-
-    if data.stock_transaction_type:
-        details.append(
-            "stock_transaction_type="
-            f"{data.stock_transaction_type}"
         )
 
     if data.forecast_scope:

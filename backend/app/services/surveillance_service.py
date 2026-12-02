@@ -1,3 +1,10 @@
+from app.services.disease_code_mapping import (
+    DATABASE_TARGET_CODES,
+    canonical_disease_code,
+    database_codes_for,
+)
+
+
 from datetime import (
     date,
     timedelta,
@@ -451,6 +458,10 @@ def get_disease_cases_by_street(
             Disease.is_active.is_(
                 True
             ),
+
+            Disease.is_sensitive.is_(False),
+
+            Disease.code.in_(DATABASE_TARGET_CODES),
         )
     )
 
@@ -525,6 +536,9 @@ def get_disease_cases_by_street(
             Disease.code,
             Disease.name,
         )
+        .having(
+            func.count(DiseaseCase.id) >= 5
+        )
         .order_by(
             func.count(
                 DiseaseCase.id
@@ -549,7 +563,7 @@ def get_disease_cases_by_street(
                 row.disease_id,
 
             "code":
-                row.code,
+                canonical_disease_code(row.code),
 
             "name":
                 row.name,

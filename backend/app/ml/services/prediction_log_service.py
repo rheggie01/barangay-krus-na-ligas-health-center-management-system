@@ -95,6 +95,7 @@ def create_prediction_log_for_consultation(
         ),
         top_probability=result["top_probability"],
         probabilities=result["probabilities"],
+        explanation=result.get("explanation"),
         age=age,
         sex=str(patient.sex),
         symptom_codes=symptom_codes,
@@ -174,6 +175,7 @@ def prediction_log_to_dict(
             log.top_probability
         ),
         "probabilities": log.probabilities or [],
+        "explanation": log.explanation,
         "age": log.age,
         "sex": log.sex,
         "symptom_codes": log.symptom_codes or [],

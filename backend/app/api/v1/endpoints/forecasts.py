@@ -15,17 +15,10 @@ from app.models.user import User
 from app.ml.schemas.forecast import (
     DiseaseForecastDetail,
     DiseaseForecastSummary,
-    MedicineForecastDetail,
-    MedicineForecastSummary,
 )
 from app.ml.services.forecast_service import (
     get_disease_forecast,
-    get_medicine_forecast,
     list_disease_forecasts,
-    list_medicine_forecasts,
-)
-from app.ml.services.disease_medicine_mapping_service import (
-    list_disease_medicine_mappings,
 )
 from app.ml.services.disease_forecast_catalog_service import (
     get_disease_for_forecast_code,
@@ -206,126 +199,43 @@ def get_disease_forecast_detail(
         ) from exc
 
 
-# =========================================================
-# DEVELOPMENT DISEASE -> MEDICINE MAPPING
-# =========================================================
 
-@router.get(
-    "/disease-medicine-mappings",
+from app.ml.services.knl_forecast_service import (
+    get_knl_forecast_report,
 )
-def get_disease_medicine_mapping_rows(
-    include_sensitive: bool | None = Query(
-        default=None,
-    ),
-    db: Session = Depends(
-        get_db
-    ),
+
+
+from sqlalchemy.orm import Session
+from app.api.dependencies import get_db
+
+from app.services.forecast_readiness_service import (
+    get_forecast_readiness,
+)
+
+
+@router.get("/knl-development")
+def get_knl_development_forecasts(
+
+    db: Session = Depends(get_db),
+
     current_user: User = Depends(
-        require_permission(
-            "FORECAST_VIEW"
-        )
+        require_permission("FORECAST_VIEW")
     ),
 ):
-    can_view_sensitive = _user_has_permission(
-        current_user,
-        "SENSITIVE_DISEASE_VIEW",
-    )
 
-    if (
-        include_sensitive is True
-        and not can_view_sensitive
-    ):
-        raise HTTPException(
-            status_code=(
-                status.HTTP_403_FORBIDDEN
-            ),
-            detail=(
-                "Sensitive disease-medicine mapping "
-                "requires SENSITIVE_DISEASE_VIEW."
-            ),
-        )
-
-    resolved_include_sensitive = (
-        can_view_sensitive
-        if include_sensitive is None
-        else include_sensitive
-    )
-
-    return list_disease_medicine_mappings(
-        db,
-        include_sensitive=resolved_include_sensitive,
-    )
-
-
-# =========================================================
-# MEDICINE FORECASTS
-# =========================================================
-
-@router.get(
-    "/medicines",
-    response_model=list[
-        MedicineForecastSummary
-    ],
-)
-def get_medicine_forecast_summaries(
-    db: Session = Depends(
-        get_db
-    ),
-    current_user: User = Depends(
-        require_permission(
-            "FORECAST_VIEW"
-        )
-    ),
-):
     try:
-        return list_medicine_forecasts(
-            db
+
+        report = get_knl_forecast_report()
+
+        report["data_readiness"] = (
+            get_forecast_readiness(db, report)
         )
+
+        return report
 
     except FileNotFoundError as exc:
+
         raise HTTPException(
-            status_code=(
-                status.HTTP_503_SERVICE_UNAVAILABLE
-            ),
-            detail=str(exc),
-        ) from exc
-
-
-@router.get(
-    "/medicines/{medicine_code}",
-    response_model=(
-        MedicineForecastDetail
-    ),
-)
-def get_medicine_forecast_detail(
-    medicine_code: str,
-    db: Session = Depends(
-        get_db
-    ),
-    current_user: User = Depends(
-        require_permission(
-            "FORECAST_VIEW"
-        )
-    ),
-):
-    try:
-        return get_medicine_forecast(
-            db,
-            medicine_code,
-        )
-
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=(
-                status.HTTP_404_NOT_FOUND
-            ),
-            detail=str(exc),
-        ) from exc
-
-    except FileNotFoundError as exc:
-        raise HTTPException(
-            status_code=(
-                status.HTTP_503_SERVICE_UNAVAILABLE
-            ),
-            detail=str(exc),
+            status_code=503,
+            detail="KNL forecast report unavailable."
         ) from exc

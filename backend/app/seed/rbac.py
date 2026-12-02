@@ -59,19 +59,7 @@ DEFAULT_PERMISSIONS = [
         "code": "FORECAST_VIEW",
         "name": "View Forecasts",
         "module": "forecasting",
-        "description": "View disease and medicine forecasts",
-    },
-    {
-        "code": "INVENTORY_VIEW",
-        "name": "View Inventory",
-        "module": "inventory",
-        "description": "View medicine inventory",
-    },
-    {
-        "code": "INVENTORY_ADJUST",
-        "name": "Adjust Inventory",
-        "module": "inventory",
-        "description": "Create authorized inventory adjustments",
+        "description": "View disease forecasts",
     },
     {
         "code": "REPORT_VIEW",
@@ -96,15 +84,6 @@ DEFAULT_PERMISSIONS = [
         "name": "View Audit Logs",
         "module": "administration",
         "description": "View system audit logs",
-    },
-    {
-        "code": "MEDICINE_DISPENSE",
-        "name": "Dispense Medicine",
-        "module": "medicine",
-        "description": (
-            "Record medicine dispensing "
-            "transactions during a consultation"
-        ),
     },
     {
         "code": "DISEASE_CASE_CREATE",
@@ -157,8 +136,6 @@ DEFAULT_ROLES = {
         "DIAGNOSIS_CREATE",
         "SURVEILLANCE_VIEW",
         "FORECAST_VIEW",
-        "INVENTORY_VIEW",
-        "INVENTORY_ADJUST",
         "REPORT_VIEW",
         "USER_MANAGE",
         "ROLE_MANAGE",
@@ -174,12 +151,9 @@ DEFAULT_ROLES = {
         "DISEASE_PREDICT",
         "SURVEILLANCE_VIEW",
         "FORECAST_VIEW",
-        "INVENTORY_VIEW",
-        "INVENTORY_ADJUST",
         "REPORT_VIEW",
         "USER_MANAGE",
         "AUDIT_VIEW",
-        "MEDICINE_DISPENSE",
         "DISEASE_CASE_CREATE",
     ],
 
@@ -191,9 +165,7 @@ DEFAULT_ROLES = {
         "DISEASE_PREDICT",
         "SURVEILLANCE_VIEW",
         "FORECAST_VIEW",
-        "INVENTORY_VIEW",
         "REPORT_VIEW",
-        "MEDICINE_DISPENSE",
         "DISEASE_CASE_CREATE",
         "DISEASE_CASE_VALIDATE",
         "SENSITIVE_DISEASE_VIEW",
@@ -207,9 +179,7 @@ DEFAULT_ROLES = {
         "DISEASE_PREDICT",
         "SURVEILLANCE_VIEW",
         "FORECAST_VIEW",
-        "INVENTORY_VIEW",
         "REPORT_VIEW",
-        "MEDICINE_DISPENSE",
         "DISEASE_CASE_CREATE",
     ],
 
@@ -221,9 +191,7 @@ DEFAULT_ROLES = {
         "DISEASE_PREDICT",
         "SURVEILLANCE_VIEW",
         "FORECAST_VIEW",
-        "INVENTORY_VIEW",
         "REPORT_VIEW",
-        "MEDICINE_DISPENSE",
         "DISEASE_CASE_CREATE",
     ],
 
@@ -232,8 +200,6 @@ DEFAULT_ROLES = {
         "PATIENT_VIEW",
         "PATIENT_UPDATE",
         "SURVEILLANCE_VIEW",
-        "INVENTORY_VIEW",
-        "MEDICINE_DISPENSE",
         "DISEASE_CASE_CREATE",
     ],
 }

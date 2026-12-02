@@ -306,7 +306,7 @@
 
 
 /* =========================================================
-   DECISION SUPPORT + STOCK
+   DECISION SUPPORT
 ========================================================= */
 
 .dashboard-support-grid {
@@ -466,89 +466,33 @@
 }
 
 
-/* =========================================================
-   STOCK DONUT
-========================================================= */
-
-.dashboard-stock-chart-wrap {
-  display: grid;
-  grid-template-columns:
-    minmax(150px, 1fr)
-    minmax(150px, 0.9fr);
-
-  align-items: center;
-
-  gap: 6px;
-}
 
 
-.dashboard-stock-chart {
-  position: relative;
-
-  width: 100%;
-  height: 210px;
-}
 
 
-.dashboard-stock-center {
-  position: absolute;
-  inset: 0;
-
-  display: grid;
-  place-content: center;
-
-  pointer-events: none;
-
-  text-align: center;
-}
 
 
-.dashboard-stock-center strong {
-  color: #28485f;
-
-  font-size: 1.45rem;
-}
 
 
-.dashboard-stock-center span {
-  color: #8a98a5;
-
-  font-size: 0.65rem;
-}
 
 
-.dashboard-stock-legend {
-  display: grid;
-  gap: 9px;
-}
 
 
-.dashboard-stock-legend-row {
-  display: grid;
-  grid-template-columns:
-    9px minmax(0, 1fr) auto;
-
-  align-items: center;
-
-  gap: 8px;
-
-  color: #667886;
-
-  font-size: 0.72rem;
-}
 
 
-.dashboard-stock-dot {
-  width: 8px;
-  height: 8px;
-
-  border-radius: 50%;
-}
 
 
-.dashboard-stock-legend-row strong {
-  color: #2d495f;
-}
+
+
+
+
+
+
+
+
+
+
+
 
 
 /* =========================================================
@@ -737,11 +681,7 @@
   }
 
 
-  .dashboard-stock-chart-wrap {
-    grid-template-columns:
-      minmax(180px, 0.8fr)
-      minmax(200px, 1fr);
-  }
+
 
 }
 
@@ -765,16 +705,10 @@
   }
 
 
-  .dashboard-stock-chart-wrap {
-    grid-template-columns: 1fr;
-  }
 
 
-  .dashboard-stock-legend {
-    max-width: 260px;
 
-    margin: 0 auto;
-  }
+
 
 }
 
@@ -821,4 +755,17 @@
     text-align: left;
   }
 
+}
+
+
+/* HealthPredict+ Demographic Analytics */
+
+.dashboard-demographic-section {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 18px;
+}
+
+.dashboard-demographic-section > .hp-demo {
+  margin-bottom: 0;
 }

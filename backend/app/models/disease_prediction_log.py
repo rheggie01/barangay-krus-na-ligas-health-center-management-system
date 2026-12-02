@@ -70,6 +70,11 @@ class DiseasePredictionLog(Base):
         nullable=False,
     )
 
+    explanation: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True),
+        nullable=True,
+    )
+
     age: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
