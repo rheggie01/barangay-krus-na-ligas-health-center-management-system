@@ -58,12 +58,6 @@ def dashboard_summary(
 ):
     return get_dashboard_summary(
         db=db,
-        include_inventory=(
-            user_has_permission(
-                current_user,
-                "INVENTORY_VIEW",
-            )
-        ),
         include_surveillance=(
             user_has_permission(
                 current_user,

@@ -76,3 +76,25 @@ export const getDiseaseCasesByStreet = async (
 
   return response.data;
 };
+
+export const getDemographicAnalytics = async ({
+  startDate = "",
+  endDate = "",
+  diseaseCode = "",
+  street = ""
+} = {}) => {
+
+  const params = {};
+
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  if (diseaseCode) params.disease_code = diseaseCode;
+  if (street.trim()) params.street = street.trim();
+
+  const response = await api.get(
+    "/surveillance/demographics",
+    { params }
+  );
+
+  return response.data;
+};

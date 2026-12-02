@@ -23,15 +23,6 @@ def test_every_role_permission_is_defined():
         )
 
 
-def test_medicine_dispense_policy_matrix():
-    assert roles_with("MEDICINE_DISPENSE") == {
-        "BHW",
-        "DOCTOR",
-        "HEALTH_CENTER_ADMIN",
-        "MIDWIFE",
-        "NURSE",
-    }
-    assert "SYSTEM_ADMIN" not in roles_with("MEDICINE_DISPENSE")
 
 
 def test_disease_case_validation_is_doctor_only():

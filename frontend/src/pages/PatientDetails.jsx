@@ -1,3 +1,5 @@
+import { predictDisease } from "../api/predictionApi";
+import PredictionExplanation from "../components/PredictionExplanation";
 import {
   useCallback,
   useEffect,
@@ -45,7 +47,26 @@ const EMPTY_HISTORY_FORM = {
 };
 
 
+const ML_SYMPTOMS = [
+  "FEVER",
+  "COUGH",
+  "RUNNY_NOSE",
+  "SORE_THROAT",
+  "HEADACHE",
+  "BODY_PAIN",
+  "VOMITING",
+  "DIARRHEA",
+  "ABDOMINAL_PAIN",
+  "RASH",
+  "NAUSEA",
+  "FATIGUE",
+  "DIFFICULTY_BREATHING",
+  "LOSS_OF_APPETITE",
+  "CHILLS",
+];
+
 const EMPTY_CONSULTATION_FORM = {
+  symptom_codes: [],
   disease_id: "",
   chief_complaint: "",
   symptoms: "",
@@ -431,6 +452,11 @@ function PatientDetails() {
   const permissions =
     user?.permissions ?? [];
 
+  const canPredictDisease = hasPermission(
+    permissions,
+    "DISEASE_PREDICT"
+  );
+
   const canViewSensitiveDisease =
     hasPermission(
       permissions,
@@ -539,6 +565,31 @@ function PatientDetails() {
   /* =======================================================
      MESSAGES
   ======================================================= */
+
+  const [predictionLoading, setPredictionLoading] =
+    useState(false);
+
+  const [predictionResult, setPredictionResult] =
+    useState(null);
+
+  const [predictionError, setPredictionError] =
+    useState("");
+
+  const predictionKey = JSON.stringify([
+    patientId,
+    consultationForm.symptom_codes,
+    consultationForm.temperature,
+    consultationForm.heart_rate,
+    consultationForm.respiratory_rate,
+    consultationForm.oxygen_saturation,
+    patient?.date_of_birth,
+    patient?.sex
+  ]);
+
+  const validPrediction =
+    predictionResult?.inputKey === predictionKey
+      ? predictionResult.data
+      : null;
 
   const clearMessages = () => {
     setError("");
@@ -964,6 +1015,70 @@ function PatientDetails() {
      CONSULTATION
   ======================================================= */
 
+  const handleSymptomToggle = (code) => {
+    setConsultationForm(current => ({
+      ...current,
+      symptom_codes: current.symptom_codes.includes(code)
+        ? current.symptom_codes.filter(item => item !== code)
+        : [...current.symptom_codes, code]
+    }));
+
+    setPredictionResult(null);
+    setPredictionError("");
+  };
+
+  const handleAnalyzePrediction = async () => {
+    if (!canPredictDisease || !patientId) return;
+
+    if (!consultationForm.symptom_codes.length) {
+      setPredictionError(
+        "Select at least one structured symptom."
+      );
+      return;
+    }
+
+    setPredictionLoading(true);
+    setPredictionError("");
+    setPredictionResult(null);
+
+    const inputKey = predictionKey;
+
+    try {
+      const result = await predictDisease({
+        patient_id: Number(patientId),
+        symptom_codes: consultationForm.symptom_codes,
+        temperature: numberOrNull(
+          consultationForm.temperature
+        ),
+        heart_rate: numberOrNull(
+          consultationForm.heart_rate
+        ),
+        respiratory_rate: numberOrNull(
+          consultationForm.respiratory_rate
+        ),
+        oxygen_saturation: numberOrNull(
+          consultationForm.oxygen_saturation
+        )
+      });
+
+      setPredictionResult({
+        inputKey,
+        data: result
+      });
+
+    } catch (err) {
+      setPredictionError(
+        getApiErrorMessage(
+          err,
+          "Unable to run ML analysis."
+        )
+      );
+
+    } finally {
+      setPredictionLoading(false);
+    }
+  };
+
   const handleConsultationChange = (
     event
   ) => {
@@ -978,6 +1093,16 @@ function PatientDetails() {
         [name]: value,
       })
     );
+
+    if ([
+      "temperature",
+      "heart_rate",
+      "respiratory_rate",
+      "oxygen_saturation"
+    ].includes(name)) {
+      setPredictionResult(null);
+      setPredictionError("");
+    }
   };
 
 
@@ -1014,6 +1139,12 @@ function PatientDetails() {
         const payload = {
           disease_id:
             selectedDisease.id,
+
+          symptom_codes:
+            consultationForm.symptom_codes,
+
+          run_ml_analysis:
+            canPredictDisease && Boolean(validPrediction),
 
           chief_complaint:
             consultationForm
@@ -1096,6 +1227,9 @@ function PatientDetails() {
         setConsultationForm({
           ...EMPTY_CONSULTATION_FORM,
         });
+
+        setPredictionResult(null);
+        setPredictionError("");
 
         setShowConsultationForm(
           false
@@ -2185,6 +2319,9 @@ function PatientDetails() {
                   !current
               );
 
+              setPredictionResult(null);
+              setPredictionError("");
+
               clearMessages();
             }}
           >
@@ -2199,6 +2336,12 @@ function PatientDetails() {
         {showConsultationForm && (
 
           <ConsultationForm
+            canPredictDisease={canPredictDisease}
+            predictionLoading={predictionLoading}
+            predictionResult={validPrediction}
+            predictionError={predictionError}
+            onSymptomToggle={handleSymptomToggle}
+            onAnalyze={handleAnalyzePrediction}
             formData={
               consultationForm
             }
@@ -2561,6 +2704,12 @@ function StreetSelect({
 ========================================================= */
 
 function ConsultationForm({
+  canPredictDisease,
+  predictionLoading,
+  predictionResult,
+  predictionError,
+  onSymptomToggle,
+  onAnalyze,
   formData,
   diseases,
   diseaseLoading,
@@ -2621,6 +2770,51 @@ function ConsultationForm({
 
       </div>
 
+
+      <div className="patient-edit-field patient-edit-field-full">
+        <strong>Structured Symptoms</strong>
+
+        <p style={{fontSize: "13px", opacity: 0.8}}>
+          Select the symptoms recorded during this
+          consultation for ML analysis.
+        </p>
+
+        <div style={{
+          display: "grid",
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(170px, 1fr))",
+          gap: "10px",
+          margin: "12px 0"
+        }}>
+          {ML_SYMPTOMS.map(code => (
+            <label key={code} style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "10px",
+              border: "1px solid #dbe3ec",
+              borderRadius: "8px",
+              cursor: "pointer"
+            }}>
+              <input
+                type="checkbox"
+                checked={formData.symptom_codes.includes(code)}
+                onChange={() => onSymptomToggle(code)}
+                disabled={saving || predictionLoading}
+                style={{width: "16px", height: "16px"}}
+              />
+
+              {code.toLowerCase()
+                .replaceAll("_", " ")
+                .replace(/\b\w/g, char => char.toUpperCase())}
+            </label>
+          ))}
+        </div>
+
+        <small>
+          {formData.symptom_codes.length} symptoms selected
+        </small>
+      </div>
 
       <div className="patient-form-section-title">
         Vital Signs
@@ -2695,6 +2889,111 @@ function ConsultationForm({
         onChange={onChange}
       />
 
+
+      {canPredictDisease && (
+        <div className="patient-edit-field patient-edit-field-full">
+          <div className="hp-xai-panel">
+            <h3>ML Decision Support</h3>
+
+            <p>
+              Development disease classification using
+              patient age, sex, symptoms and vital signs.
+            </p>
+
+            <button
+              type="button"
+              className="patient-record-primary-button"
+              disabled={
+                saving ||
+                predictionLoading ||
+                formData.symptom_codes.length === 0
+              }
+              onClick={onAnalyze}
+            >
+              {predictionLoading
+                ? "Analyzing..."
+                : "Analyze with ML"}
+            </button>
+
+            {formData.symptom_codes.length === 0 && (
+              <p style={{fontSize: "12px"}}>
+                Select at least one structured symptom
+                to enable analysis.
+              </p>
+            )}
+
+            {predictionError && (
+              <div
+                className="patient-record-message patient-record-error"
+                role="alert"
+              >
+                {predictionError}
+              </div>
+            )}
+
+            {predictionResult && (
+              <div style={{marginTop: "16px"}}>
+
+                <small>Top Development Result</small>
+
+                <h2>
+                  {predictionResult.predicted_disease_name}
+                </h2>
+
+                <p>
+                  Model score: {
+                    (Number(
+                      predictionResult.top_probability
+                    ) * 100).toFixed(2)
+                  }%
+                </p>
+
+                <p>
+                  Model: {predictionResult.selected_model}
+                </p>
+
+                <div style={{margin: "16px 0"}}>
+                  <strong>Disease classification scores</strong>
+
+                  {predictionResult.probabilities?.map(item => (
+                    <div key={item.disease_code} style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: "12px",
+                      padding: "10px 0",
+                      borderBottom: "1px solid #dbe3ec"
+                    }}>
+                      <span>{item.disease_name}</span>
+
+                      <strong>
+                        {(Number(item.probability) * 100)
+                          .toFixed(2)}%
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+
+                {predictionResult.input_warnings?.map(warning => (
+                  <p key={warning}>{warning}</p>
+                ))}
+
+                <PredictionExplanation
+                  explanation={predictionResult.explanation}
+                />
+
+              </div>
+            )}
+
+            <p className="hp-xai-notice">
+              Synthetic development model only.
+              This analysis is not a medical diagnosis
+              and does not automatically select a diagnosis
+              or validate a disease case.
+            </p>
+
+          </div>
+        </div>
+      )}
 
       <div className="patient-form-section-title">
         Clinical Information
@@ -2812,6 +3111,7 @@ function ConsultationForm({
           className="patient-record-primary-button"
           disabled={
             saving ||
+            predictionLoading ||
             diseaseLoading ||
             diseases.length === 0
           }

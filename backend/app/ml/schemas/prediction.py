@@ -63,7 +63,26 @@ class DiseaseProbability(BaseModel):
     probability: float
 
 
+class PredictionFactor(BaseModel):
+    feature: str
+    label: str
+    current_value: str
+    reference_value: str
+    score_difference: float
+    percentage_point_change: float
+    direction: str
+
+
+class PredictionExplanation(BaseModel):
+    method: str
+    target_disease: str
+    original_model_score: float
+    factors: list[PredictionFactor]
+    notice: str
+
+
 class DiseasePredictionResponse(BaseModel):
+    explanation: PredictionExplanation | None = None
     patient_id: int
 
     age: int
@@ -84,6 +103,7 @@ class DiseasePredictionResponse(BaseModel):
 
 
 class DiseasePredictionLogResponse(BaseModel):
+    explanation: PredictionExplanation | None = None
     id: int
 
     consultation_id: int
