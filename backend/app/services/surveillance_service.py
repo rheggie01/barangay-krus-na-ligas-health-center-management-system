@@ -391,6 +391,41 @@ def get_weekly_disease_comparison(
 # DISEASE CASES BY STREET
 # =========================================================
 
+# Shared development street reference; never used as home coordinates.
+from pathlib import Path
+import json
+
+_REFERENCE_FILE = Path(__file__).resolve().parents[1] / "data" / "geographic" / "knl_street_reference.json"
+_STREET_REFERENCE = json.loads(_REFERENCE_FILE.read_text(encoding="utf-8"))
+_STREET_ALIASES = _STREET_REFERENCE["aliases"]
+_MAPPED_STREETS = frozenset(_STREET_REFERENCE["coordinates"])
+if set(_STREET_ALIASES.values()) != _MAPPED_STREETS:
+    raise RuntimeError("Street reference alias mismatch.")
+_MIN_STREET_CASES = 5
+
+
+def _street_group_expression():
+    """Normalize known aliases before SQL GROUP BY / HAVING.
+
+    Unrecognized values remain separate internal groups. They are never
+    returned as street labels by the service.
+    """
+    from sqlalchemy import case
+
+    key = func.coalesce(Patient.street, "")
+    for whitespace in ("\t", "\n", "\r", "\v", "\f", "\u00a0"):
+        key = func.replace(key, whitespace, " ")
+    # Eight passes collapse up to 256 consecutive ordinary spaces.
+    for _ in range(8):
+        key = func.replace(key, "  ", " ")
+    key = func.lower(func.trim(key))
+    return case(
+        {**_STREET_ALIASES, "": "Unknown", "unknown": "Unknown"},
+        value=key,
+        else_=key,
+    )
+
+
 def get_disease_cases_by_street(
     db: Session,
     start_date: date | None = None,
@@ -406,15 +441,7 @@ def get_disease_cases_by_street(
     No patient-identifying information is returned.
     """
 
-    street_expression = func.coalesce(
-        func.nullif(
-            func.trim(
-                Patient.street
-            ),
-            "",
-        ),
-        "Unknown",
-    )
+    street_expression = _street_group_expression()
 
 
     statement = (
@@ -537,7 +564,7 @@ def get_disease_cases_by_street(
             Disease.name,
         )
         .having(
-            func.count(DiseaseCase.id) >= 5
+            func.count(DiseaseCase.id) >= _MIN_STREET_CASES
         )
         .order_by(
             func.count(
@@ -554,22 +581,29 @@ def get_disease_cases_by_street(
     ).all()
 
 
-    return [
-        {
-            "street":
-                row.street,
+    # The SQL threshold has already been applied to each internal
+    # street-disease group. Mask unrecognized labels only AFTER that
+    # threshold, so unrelated small groups cannot become eligible.
+    displayed = {}
+    for row in rows:
+        street = row.street
+        if street not in _MAPPED_STREETS and street != "Unknown":
+            street = "Unmapped street"
 
-            "disease_id":
-                row.disease_id,
+        key = (street, row.disease_id)
+        if key not in displayed:
+            displayed[key] = {
+                "street": street,
+                "disease_id": row.disease_id,
+                "code": canonical_disease_code(row.code),
+                "name": row.name,
+                "case_count": 0,
+            }
+        displayed[key]["case_count"] += int(row.case_count)
 
-            "code":
-                canonical_disease_code(row.code),
-
-            "name":
-                row.name,
-
-            "case_count":
-                row.case_count,
-        }
-        for row in rows
-    ]
+    return sorted(
+        displayed.values(),
+        key=lambda row: (
+            -row["case_count"], row["street"], row["name"], row["disease_id"]
+        ),
+    )

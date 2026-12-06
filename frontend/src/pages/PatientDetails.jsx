@@ -1,3 +1,4 @@
+import { KRUS_NA_LIGAS_STREETS, streetOptionLabel } from "../utils/knlStreetReference.mjs";
 import { contactNameDisplay, contactNumberDisplay, patientCodeDisplay } from "../utils/demoDisplay.js";
 import { predictDisease } from "../api/predictionApi";
 import PredictionExplanation from "../components/PredictionExplanation";
@@ -165,27 +166,7 @@ const RECORD_STATUS_OPTIONS = [
    KRUS NA LIGAS STREETS
 ========================================================= */
 
-const KRUS_NA_LIGAS_STREETS = [
-  "Angeles St.",
-  "Baluyot St.",
-  "C.P. Garcia",
-  "E. Ramos St.",
-  "Eugenio St.",
-  "Fernando St.",
-  "Flores St.",
-  "Gonzales St.",
-  "Kabalitang St.",
-  "M. Dela Cruz St.",
-  "Manansala St.",
-  "P. Francisco St.",
-  "Panginiban St.",
-  "Salvador St.",
-  "Santos St.",
-  "T. Fulgencio St.",
-  "Tiburcio St.",
-  "Tiburcio Ext.",
-  "V. Francisco St.",
-];
+
 
 
 /* =========================================================
@@ -2683,7 +2664,7 @@ function StreetSelect({
               key={street}
               value={street}
             >
-              {street}
+              {streetOptionLabel(street)}
             </option>
 
           )

@@ -1,3 +1,4 @@
+import { KRUS_NA_LIGAS_STREETS, streetOptionLabel } from "../utils/knlStreetReference.mjs";
 import { patientCodeDisplay } from "../utils/demoDisplay.js";
 import {
   useCallback,
@@ -39,27 +40,7 @@ const CITY_NAME = "Quezon City";
    KRUS NA LIGAS STREETS
 ========================================================= */
 
-const KRUS_NA_LIGAS_STREETS = [
-  "Angeles St.",
-  "Baluyot St.",
-  "C.P. Garcia",
-  "E. Ramos St.",
-  "Eugenio St.",
-  "Fernando St.",
-  "Flores St.",
-  "Gonzales St.",
-  "Kabalitang St.",
-  "M. Dela Cruz St.",
-  "Manansala St.",
-  "P. Francisco St.",
-  "Panginiban St.",
-  "Salvador St.",
-  "Santos St.",
-  "T. Fulgencio St.",
-  "Tiburcio St.",
-  "Tiburcio Ext.",
-  "V. Francisco St.",
-];
+
 
 
 /* =========================================================
@@ -1202,7 +1183,7 @@ function Patients() {
                   KRUS_NA_LIGAS_STREETS.map(
                     (street) => ({
                       value: street,
-                      label: street,
+                      label: streetOptionLabel(street),
                     })
                   )
                 }
