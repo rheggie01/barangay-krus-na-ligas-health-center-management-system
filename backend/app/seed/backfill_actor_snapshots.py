@@ -6,9 +6,7 @@ from sqlalchemy.orm import selectinload
 from app.db.session import SessionLocal
 from app.models.audit_log import AuditLog
 from app.models.consultation import Consultation
-from app.models.consultation_medicine import ConsultationMedicine
 from app.models.disease_case import DiseaseCase
-from app.models.inventory_transaction import InventoryTransaction
 from app.models.patient_history import PatientMedicalHistory
 from app.models.user import User
 from app.services.actor_snapshot_service import snapshot_user
@@ -52,9 +50,7 @@ def backfill_actor_snapshots():
 
         counts = {
             "audit_logs": 0,
-            "inventory_transactions": 0,
             "consultations": 0,
-            "consultation_medicines": 0,
             "disease_cases_recorded": 0,
             "disease_cases_validated": 0,
             "patient_histories": 0,
@@ -84,19 +80,6 @@ def backfill_actor_snapshots():
                 counts["audit_logs"] += 1
 
         for row in db.scalars(
-            select(InventoryTransaction)
-        ).all():
-            actor = actors.get(row.recorded_by)
-
-            if actor and _fill_pair(
-                row,
-                actor,
-                "recorded_by_name_snapshot",
-                "recorded_by_role_snapshot",
-            ):
-                counts["inventory_transactions"] += 1
-
-        for row in db.scalars(
             select(Consultation)
         ).all():
             actor = actors.get(row.recorded_by)
@@ -108,19 +91,6 @@ def backfill_actor_snapshots():
                 "recorded_by_role_snapshot",
             ):
                 counts["consultations"] += 1
-
-        for row in db.scalars(
-            select(ConsultationMedicine)
-        ).all():
-            actor = actors.get(row.dispensed_by)
-
-            if actor and _fill_pair(
-                row,
-                actor,
-                "dispensed_by_name_snapshot",
-                "dispensed_by_role_snapshot",
-            ):
-                counts["consultation_medicines"] += 1
 
         for row in db.scalars(
             select(DiseaseCase)

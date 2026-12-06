@@ -308,99 +308,40 @@ def build_dynamic_disease_series(
     )
     latest_live_covered = None
 
-    if coverage_date is not None:
-        coverage_week = max(
-            monday_of_week(
-                coverage_date
-            ),
-            next_baseline_week,
-        )
-
-        if coverage_week <= completed_week:
-            covered_index = pd.date_range(
-                start=coverage_week,
-                end=completed_week,
-                freq="W-MON",
-            )
-
-            # Once the consultation module is operating,
-            # no validated case for a disease in a completed
-            # week means an observed zero for that disease.
-            extension.loc[
-                covered_index
-            ] = 0.0
-
-            live_counts = (
-                get_validated_disease_week_counts(
-                    db,
-                    disease_code=disease_code,
-                    start_week=coverage_week,
-                    end_week=completed_week,
-                )
-            )
-
-            for (
-                week,
-                count,
-            ) in live_counts.items():
-                timestamp = pd.Timestamp(
-                    week
-                )
-
-                if timestamp in extension.index:
-                    extension.loc[
-                        timestamp
-                    ] = float(
-                        count
-                    )
-
-            live_periods_used = len(
-                covered_index
-            )
-
-            missing_bridge_periods = int(
-                extension.isna().sum()
-            )
-
-            latest_live_covered = (
-                completed_week
-            )
-
-    combined = pd.concat(
-        [
-            baseline_series,
-            extension,
-        ]
-    ).asfreq(
-        "W-MON"
+    # A recorded consultation or case does not certify reporting coverage.
+    # Retain positive observed case counts only; an absent week stays NaN.
+    live_counts = get_validated_disease_week_counts(
+        db,
+        disease_code=disease_code,
+        start_week=next_baseline_week,
+        end_week=completed_week,
     )
 
+    for week, count in live_counts.items():
+        timestamp = pd.Timestamp(week)
+        if timestamp in extension.index and count > 0:
+            extension.loc[timestamp] = float(count)
+
+    live_periods_used = int(extension.notna().sum())
+    missing_bridge_periods = int(extension.isna().sum())
+
+    # No reporting-completeness verification mechanism exists here.
+    # Never label an observed case week as a verified covered week.
+    latest_live_covered = None
+
+    combined = pd.concat(
+        [baseline_series, extension]
+    ).asfreq("W-MON")
+
     if live_periods_used > 0:
-        data_mode = (
-            "BASELINE_PLUS_LIVE_DATABASE"
-        )
-
-        freshness_status = (
-            "LIVE_CURRENT"
-        )
-
+        data_mode = "BASELINE_PLUS_UNVERIFIED_RECORDS"
+        freshness_status = "COVERAGE_UNVERIFIED"
     elif coverage_date is None:
-        data_mode = (
-            "BASELINE_ONLY"
-        )
-
-        freshness_status = (
-            "NO_SYSTEM_ACTIVITY"
-        )
-
+        data_mode = "BASELINE_ONLY"
+        freshness_status = "NO_SYSTEM_ACTIVITY"
     else:
-        data_mode = (
-            "BASELINE_WITH_MISSING_BRIDGE"
-        )
-
-        freshness_status = (
-            "NO_COMPLETED_LIVE_DATA"
-        )
+        data_mode = "BASELINE_WITH_MISSING_BRIDGE"
+        freshness_status = "NO_COMPLETED_LIVE_DATA"
 
     metadata = {
         "data_mode":

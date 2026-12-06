@@ -26,7 +26,6 @@ from app.ml.config import (
 
 CLASSIFICATION_FILE = SYNTHETIC_DIR / "disease_classification_2021_2025.csv"
 DISEASE_TIMESERIES_FILE = SYNTHETIC_DIR / "disease_timeseries_2021_2025.csv"
-MEDICINE_CONSUMPTION_FILE = SYNTHETIC_DIR / "medicine_consumption_2021_2025.csv"
 VALIDATION_REPORT = REPORTS_DIR / "dataset_validation_report.json"
 
 
@@ -334,113 +333,12 @@ def _validate_disease_timeseries() -> ValidationResult:
     return result
 
 
-def _validate_medicine_consumption() -> ValidationResult:
-    result = ValidationResult(MEDICINE_CONSUMPTION_FILE.name)
-
-    required = {
-        "month_start",
-        "medicine_code",
-        "medicine_name",
-        "quantity_dispensed",
-        "data_source",
-    }
-
-    try:
-        fieldnames, rows = _read_csv(MEDICINE_CONSUMPTION_FILE)
-    except FileNotFoundError:
-        result.errors.append(f"File not found: {MEDICINE_CONSUMPTION_FILE}")
-        return result
-
-    _check_required_columns(result, fieldnames, required)
-    _check_forbidden_pii(result, fieldnames)
-
-    if result.errors:
-        return result
-
-    seen_keys: set[tuple[str, str]] = set()
-    duplicate_keys = 0
-    invalid_dates = 0
-    invalid_quantities = 0
-    invalid_sources = 0
-    months_by_medicine: defaultdict[str, set[str]] = defaultdict(set)
-
-    start = _parse_iso_date(START_DATE)
-    end = _parse_iso_date(END_DATE)
-
-    for row in rows:
-        key = (row["month_start"], row["medicine_code"])
-        if key in seen_keys:
-            duplicate_keys += 1
-        seen_keys.add(key)
-
-        try:
-            parsed = _parse_iso_date(row["month_start"])
-            if (
-                parsed.day != 1
-                or not (start <= parsed <= end)
-            ):
-                invalid_dates += 1
-        except ValueError:
-            invalid_dates += 1
-
-        try:
-            quantity = int(row["quantity_dispensed"])
-            if quantity < 0:
-                invalid_quantities += 1
-        except ValueError:
-            invalid_quantities += 1
-
-        if row["data_source"] != SYNTHETIC_SOURCE:
-            invalid_sources += 1
-
-        months_by_medicine[row["medicine_code"]].add(row["month_start"])
-
-    checks = {
-        "duplicate_month_medicine_keys": duplicate_keys,
-        "invalid_month_start_values": invalid_dates,
-        "invalid_quantities": invalid_quantities,
-        "invalid_source_labels": invalid_sources,
-    }
-
-    for label, count in checks.items():
-        if count:
-            result.errors.append(f"{label}: {count}")
-
-    month_counts = {
-        medicine: len(months)
-        for medicine, months in sorted(months_by_medicine.items())
-    }
-
-    expected_months = 60
-    incomplete = {
-        medicine: count
-        for medicine, count in month_counts.items()
-        if count != expected_months
-    }
-
-    if incomplete:
-        result.warnings.append(
-            "Expected 60 monthly observations per synthetic medicine; "
-            f"found incomplete series: {incomplete}"
-        )
-
-    result.metrics = {
-        "row_count": len(rows),
-        "medicine_count": len(month_counts),
-        "monthly_observations_by_medicine": month_counts,
-        **checks,
-    }
-
-    return result
-
-
 def _copy_validated_files() -> None:
     VALIDATED_DIR.mkdir(parents=True, exist_ok=True)
 
     for source in (
         CLASSIFICATION_FILE,
         DISEASE_TIMESERIES_FILE,
-        MEDICINE_CONSUMPTION_FILE,
     ):
         shutil.copy2(
             source,
@@ -454,7 +352,6 @@ def main() -> None:
     results = [
         _validate_classification(),
         _validate_disease_timeseries(),
-        _validate_medicine_consumption(),
     ]
 
     overall_passed = all(result.passed for result in results)

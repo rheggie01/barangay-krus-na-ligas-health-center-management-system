@@ -13,14 +13,9 @@ from app.models.symptom import (
 )
 
 from app.models.consultation import Consultation
-from app.models.consultation_medicine import ConsultationMedicine
-
 from app.models.disease import Disease
 from app.models.disease_case import DiseaseCase
 
-from app.models.inventory_transaction import InventoryTransaction
-from app.models.medicine import Medicine
-from app.models.medicine_dispensing import MedicineDispensing
 from app.models.disease_prediction_log import DiseasePredictionLog
 
 
@@ -47,8 +42,6 @@ __all__ = [
 
     # Consultations
     "Consultation",
-    "ConsultationMedicine",
-
     # Structured Symptoms
     "Symptom",
     "consultation_symptoms",
@@ -57,9 +50,5 @@ __all__ = [
     "Disease",
     "DiseaseCase",
 
-    # Medicine / Inventory
-    "Medicine",
-    "InventoryTransaction",
-    "MedicineDispensing",
     "DiseasePredictionLog"
 ]

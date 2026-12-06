@@ -289,37 +289,19 @@ def _runtime_message(
         "freshness_status"
     ]
 
-    if status == "LIVE_CURRENT":
+    if status == "COVERAGE_UNVERIFIED":
         return (
-            "The runtime series includes stored "
-            f"database data through the latest completed "
-            f"{period_label}. Forecast parameters are "
-            "refit automatically whenever this forecast "
-            "is requested."
-        )
-
-    if status == "NO_COMPLETED_LIVE_DATA":
-        return (
-            "The system has started collecting records, "
-            f"but no completed {period_label} is available "
-            "yet. The runtime forecast remains date-aligned "
-            "but currently relies mainly on the development "
-            "baseline until a completed live period exists."
-        )
-
-
-    if status == "NO_SYSTEM_ACTIVITY":
-        return (
-            "No qualifying live database coverage has "
-            "started yet. The model is propagated from the "
-            "development baseline to the current forecast "
-            "date without treating missing periods as zero."
+            "Development only: simulated-data baseline and recorded "
+            "validated case counts are combined for technical testing. "
+            "Reporting coverage is unverified; absent weeks remain "
+            "missing, not zero."
         )
 
     return (
-        "The forecast uses the development baseline plus "
-        "any qualifying stored database observations that "
-        "are currently available."
+        "Development only: the model uses a simulated-data baseline "
+        "and may contain missing periods. Neither the first "
+        "consultation nor a validated case establishes complete "
+        f"{period_label} reporting. No operational forecast is available."
     )
 
 
@@ -334,6 +316,8 @@ def _runtime_status(
 
     return {
         **metadata,
+        "reporting_completeness_verified": False,
+        "operational_forecast_available": False,
 
         "forecast_generated_at":
             generated_at,
@@ -544,7 +528,7 @@ def get_disease_forecast(
                         if timestamp
                         <= baseline_end
                         else (
-                            "LIVE_DATABASE"
+                            "LIVE_DATABASE_UNVERIFIED"
                             if pd.notna(
                                 value
                             )
@@ -664,11 +648,11 @@ def get_disease_forecast(
 
         "warning":
             (
-                "Disease forecasting is decision support "
-                "only. Development baseline data remains "
-                "synthetic; newly stored VALIDATED disease "
-                "cases are automatically incorporated by "
-                "completed week when available."
+                "Development forecast based on simulated data for decision support only. "
+                "Recorded validated cases do not establish complete "
+                "weekly reporting. Unverified missing weeks are not "
+                "zero-filled. These predictions are not operational "
+                "health-center forecasts."
             ),
     }
 

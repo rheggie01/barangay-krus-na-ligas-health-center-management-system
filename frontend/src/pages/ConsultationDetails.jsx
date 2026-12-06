@@ -1,3 +1,4 @@
+import { clinicalDisplay, modelNoticeDisplay } from "../utils/demoDisplay.js";
 import PredictionExplanation from "../components/PredictionExplanation";
 import {
   useCallback,
@@ -109,6 +110,7 @@ function ConsultationDetails() {
 
 
   const canValidateDiseaseCase =
+    (user?.roles || []).includes("DOCTOR") &&
     hasPermission(
       permissions,
       "DISEASE_CASE_VALIDATE"
@@ -1207,9 +1209,7 @@ function ConsultationDetails() {
               <InfoItem
                 label="Assessment"
                 value={
-                  consultation
-                    .assessment ||
-                  "-"
+                  clinicalDisplay(consultation.assessment)
                 }
                 full
               />
@@ -1227,9 +1227,7 @@ function ConsultationDetails() {
               <InfoItem
                 label="Treatment Plan"
                 value={
-                  consultation
-                    .treatment_plan ||
-                  "-"
+                  clinicalDisplay(consultation.treatment_plan)
                 }
                 full
               />
@@ -1237,9 +1235,7 @@ function ConsultationDetails() {
               <InfoItem
                 label="Notes"
                 value={
-                  consultation
-                    .notes ||
-                  "-"
+                  clinicalDisplay(consultation.notes)
                 }
                 full
               />
@@ -1768,10 +1764,7 @@ function ConsultationDetails() {
                     />
 
                     <div className="consultation-ml-history-disclaimer">
-                      {
-                        analysis
-                          .decision_support_notice
-                      }
+                      {modelNoticeDisplay(analysis.decision_support_notice)}
                     </div>
 
                   </article>

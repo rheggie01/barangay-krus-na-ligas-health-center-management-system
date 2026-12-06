@@ -20,6 +20,8 @@ class RuntimeDataStatus(BaseModel):
     freshness_status: str
 
     automatic_refresh: bool
+    reporting_completeness_verified: bool = False
+    operational_forecast_available: bool = False
 
     package_conversion_warning: bool = False
 
@@ -77,110 +79,6 @@ class DiseaseForecastDetail(BaseModel):
     forecast_horizon_weeks: int
 
     runtime_data: RuntimeDataStatus
-
-    development_status: str
-    warning: str
-
-
-# =========================================================
-# MEDICINE FORECASTING
-# =========================================================
-
-class MedicineForecastSummary(BaseModel):
-    medicine_code: str
-    medicine_name: str
-    model_family: str
-
-    rmse: float
-    mae: float
-    mape_nonzero_pct: float | None
-
-    inventory_match_status: str
-
-
-class MedicineHistoricalPoint(BaseModel):
-    month_start: str
-    quantity_dispensed: float | None
-    source: str
-
-
-class MedicineForecastPoint(BaseModel):
-    month_start: str
-    forecast_quantity_dispensed: float
-    lower_95: float
-    upper_95: float
-
-
-class MedicineInventorySnapshot(BaseModel):
-    matched: bool
-
-    match_status: str
-    match_strategy: str | None
-    message: str
-
-    medicine_id: int | None
-    inventory_code: str | None
-    inventory_name: str | None
-
-    dispensing_unit: str | None
-    package_unit: str | None
-    units_per_package: int | None
-
-    package_stock: int | None
-    loose_stock: int | None
-    usable_current_stock: int | None
-
-    reorder_level: int | None
-
-
-class MedicineStockRecommendation(BaseModel):
-    status: str
-
-    formula: str
-
-    forecast_month: str
-    forecast_quantity: float
-
-    current_usable_stock: int | None
-    safety_stock: int | None
-
-    recommended_additional_stock: int | None
-
-    dispensing_unit: str | None
-
-    withheld_reasons: list[str]
-
-    note: str
-
-
-class MedicineForecastDetail(BaseModel):
-    medicine_code: str
-    medicine_name: str
-
-    model_family: str
-    order: list[int]
-    seasonal_order: list[int] | None
-
-    rmse: float
-    mae: float
-    mape_nonzero_pct: float | None
-
-    historical_points: list[
-        MedicineHistoricalPoint
-    ]
-
-    forecast_points: list[
-        MedicineForecastPoint
-    ]
-
-    forecast_horizon_months: int
-    cumulative_6_month_forecast: float
-
-    inventory: MedicineInventorySnapshot
-
-    runtime_data: RuntimeDataStatus
-
-    recommendation: MedicineStockRecommendation
 
     development_status: str
     warning: str

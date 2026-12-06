@@ -104,7 +104,7 @@ def explain_prediction(model, frame, disease_code):
         "original_model_score": round(original, 6),
         "factors": factors,
         "notice": (
-            "Synthetic model sensitivity analysis only. "
+            "Simulated-data model sensitivity analysis only. "
             "Changes are relative to selected reference values. "
             "These are not causal effects, clinical risk factors, "
             "or validated diagnostic probabilities."

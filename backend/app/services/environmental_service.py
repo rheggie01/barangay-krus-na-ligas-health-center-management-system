@@ -302,7 +302,7 @@ def get_environmental_analytics(
             "Ligas and recorded disease cases from the "
             "system database. Disease record provenance "
             "and reporting completeness are unverified. "
-            "Records may include synthetic demonstration "
+            "Records may include simulated demonstration "
             "data. Missing case months are excluded from "
             "correlations rather than assumed to be zero. "
             "Results do not establish causal relationships "

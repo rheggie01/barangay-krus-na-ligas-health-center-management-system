@@ -12,6 +12,7 @@ from app.api.dependencies import (
     require_permission,
 )
 from app.models.user import User
+from app.ml.config import DISEASE_CLASSES
 from app.ml.schemas.forecast import (
     DiseaseForecastDetail,
     DiseaseForecastSummary,
@@ -152,6 +153,7 @@ def get_disease_forecast_detail(
             "FORECAST_VIEW"
         )
     ),
+    development_only: bool = False,
 ):
     disease = get_disease_for_forecast_code(
         db,
@@ -176,10 +178,30 @@ def get_disease_forecast_detail(
             ),
         )
 
+    normalized = disease_code.strip().upper()
+    if normalized not in DISEASE_CLASSES:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Unsupported disease code.",
+        )
+
+    # This legacy engine uses a synthetic baseline. Its output cannot
+    # be treated as an operational forecast. Only explicit development
+    # requests may use it; all operational requests fail closed.
+    if not development_only:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Operational forecast unavailable: reporting coverage "
+                "and record provenance are unverified. "
+                "The legacy runtime engine is development-only."
+            ),
+        )
+
     try:
         return get_disease_forecast(
             db,
-            disease_code,
+            normalized,
         )
 
     except ValueError as exc:

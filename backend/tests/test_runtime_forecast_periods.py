@@ -58,7 +58,14 @@ def test_dynamic_disease_series_requests_only_through_latest_completed_week(monk
     assert captured["end_week"] == completed_week
     assert series.index[-1].date() == completed_week
     assert metadata["latest_completed_period"] == completed_week.isoformat()
-    assert metadata["freshness_status"] == "LIVE_CURRENT"
+    assert captured["start_week"] == date(2026, 1, 5)
+    assert captured["disease_code"] == "DENGUE"
+    assert metadata["freshness_status"] == "COVERAGE_UNVERIFIED"
+    assert metadata["latest_live_covered_period"] is None
+    assert metadata["live_periods_used"] == 1
+    assert metadata["missing_bridge_periods"] == 1
+    assert pd.isna(series.loc["2026-01-05"])
+    assert series.loc["2026-01-12"] == 2.0
 
 
 

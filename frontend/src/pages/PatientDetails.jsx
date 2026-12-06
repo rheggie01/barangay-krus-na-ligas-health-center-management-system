@@ -1,3 +1,4 @@
+import { contactNameDisplay, contactNumberDisplay, patientCodeDisplay } from "../utils/demoDisplay.js";
 import { predictDisease } from "../api/predictionApi";
 import PredictionExplanation from "../components/PredictionExplanation";
 import {
@@ -1469,7 +1470,7 @@ function PatientDetails() {
                 Patient Code:{" "}
 
                 <strong>
-                  {patient.patient_code}
+                  {patientCodeDisplay(patient.patient_code)}
                 </strong>
               </p>
 
@@ -1698,9 +1699,7 @@ function PatientDetails() {
             <InfoItem
               label="Emergency Contact"
               value={
-                patient
-                  .emergency_contact_name ||
-                "-"
+                contactNameDisplay(patient.emergency_contact_name)
               }
             />
 
@@ -1708,9 +1707,7 @@ function PatientDetails() {
             <InfoItem
               label="Emergency Contact Number"
               value={
-                patient
-                  .emergency_contact_number ||
-                "-"
+                contactNumberDisplay(patient.emergency_contact_number)
               }
             />
 
@@ -2985,7 +2982,7 @@ function ConsultationForm({
             )}
 
             <p className="hp-xai-notice">
-              Synthetic development model only.
+              Development model trained on simulated data only.
               This analysis is not a medical diagnosis
               and does not automatically select a diagnosis
               or validate a disease case.

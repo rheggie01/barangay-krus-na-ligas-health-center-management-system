@@ -2,15 +2,13 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, inspect, Table, MetaData
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.security import hash_password
 from app.models.audit_log import AuditLog
 from app.models.consultation import Consultation
-from app.models.consultation_medicine import ConsultationMedicine
 from app.models.disease_case import DiseaseCase
-from app.models.inventory_transaction import InventoryTransaction
 from app.models.patient_history import PatientMedicalHistory
 from app.models.role import Role
 from app.models.user import User
@@ -217,6 +215,44 @@ def soft_delete_inactive_user(
     return user
 
 
+
+def _legacy_user_reference_counts(db: Session, user_id: int):
+    """Temporary preservation guard for unretired historical tables."""
+    connection = db.connection()
+    tables = set(inspect(connection).get_table_names())
+    counts = {}
+
+    for name, column in (
+        ("consultation_medicines", "dispensed_by"),
+        ("inventory_transactions", "recorded_by"),
+        ("medicine_dispensings", "dispensed_by"),
+    ):
+        if name not in tables:
+            continue
+
+        table = Table(
+            name,
+            MetaData(),
+            autoload_with=connection,
+            resolve_fks=False,
+        )
+
+        if column not in table.c:
+            raise ValueError(
+                "Historical reference verification failed."
+            )
+
+        counts[name] = int(
+            connection.execute(
+                select(func.count())
+                .select_from(table)
+                .where(table.c[column] == user_id)
+            ).scalar_one()
+        )
+
+    return counts
+
+
 def get_user_reference_counts(
     db: Session,
     user_id: int,
@@ -231,24 +267,14 @@ def get_user_reference_counts(
             or 0
         )
 
-    return {
+    counts = {
         "consultations":
             count_for(
                 Consultation,
                 Consultation.recorded_by == user_id,
             ),
 
-        "consultation_medicines":
-            count_for(
-                ConsultationMedicine,
-                ConsultationMedicine.dispensed_by == user_id,
-            ),
 
-        "inventory_transactions":
-            count_for(
-                InventoryTransaction,
-                InventoryTransaction.recorded_by == user_id,
-            ),
 
         "disease_cases_recorded":
             count_for(
@@ -274,6 +300,8 @@ def get_user_reference_counts(
                 AuditLog.user_id == user_id,
             ),
     }
+    counts.update(_legacy_user_reference_counts(db, user_id))
+    return counts
 
 
 def delete_pending_user(db: Session, user: User) -> None:

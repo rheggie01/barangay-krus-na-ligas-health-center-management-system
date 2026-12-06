@@ -344,6 +344,7 @@ function Surveillance() {
 
 
   const canValidateDiseaseCases =
+    (user?.roles || []).includes("DOCTOR") &&
     hasPermission(
       permissions,
       "DISEASE_CASE_VALIDATE"
