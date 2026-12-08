@@ -1,0 +1,136 @@
+.hp-fr {
+  padding: 20px;
+  margin-bottom: 18px;
+  border: 1px solid #dce5e8;
+  border-radius: 12px;
+  background: white;
+  color: #17324f;
+  min-width: 0;
+}
+
+.hp-fr-kicker {
+  color: #0d9488;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+}
+
+.hp-fr-header h2 {
+  font-size: 21px;
+  margin: 8px 0;
+}
+
+.hp-fr-header p,
+.hp-fr-caption {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.hp-fr-metrics {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.hp-fr-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  min-width: 0;
+}
+
+.hp-fr-metric span,
+.hp-fr-metric small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.hp-fr-metric strong {
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+
+.hp-fr-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hp-fr-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.hp-fr-table th,
+.hp-fr-table td {
+  padding: 13px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.hp-fr-table th {
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.hp-fr-status {
+  display: inline-block;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hp-fr-gaps {
+  margin-top: 18px;
+  padding: 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.hp-fr-gaps h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.hp-fr-gaps p {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.hp-fr-week-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hp-fr-week-list span {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+}
+
+.hp-fr-recommendation {
+  margin-top: 18px;
+  padding: 15px;
+  background: #f8fafc;
+  border: 1px solid #dce5e8;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.hp-fr-recommendation p {
+  margin: 7px 0 0;
+}

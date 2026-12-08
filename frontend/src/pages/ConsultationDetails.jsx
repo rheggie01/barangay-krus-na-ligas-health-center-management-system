@@ -1,7 +1,8 @@
+import { clinicalDisplay, modelNoticeDisplay } from "../utils/demoDisplay.js";
+import PredictionExplanation from "../components/PredictionExplanation";
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
 } from "react";
 
@@ -25,14 +26,6 @@ import {
   updateDiseaseCaseValidation,
 } from "../api/diseaseCaseApi";
 
-import {
-  dispenseMedicine,
-  getDispensedMedicines,
-} from "../api/dispensingApi";
-
-import {
-  getMedicines,
-} from "../api/medicineApi";
 
 import {
   createConsultationPrediction,
@@ -62,13 +55,6 @@ const EMPTY_DISEASE_CASE_FORM = {
   remarks: "",
 };
 
-const EMPTY_DISPENSING_FORM = {
-  medicine_id: "",
-  stock_unit: "LOOSE",
-  quantity: "",
-  dosage_instruction: "",
-  remarks: "",
-};
 
 
 /* =========================================================
@@ -107,18 +93,6 @@ function ConsultationDetails() {
     );
 
 
-  const canViewInventory =
-    hasPermission(
-      permissions,
-      "INVENTORY_VIEW"
-    );
-
-
-  const canDispenseMedicine =
-    hasPermission(
-      permissions,
-      "MEDICINE_DISPENSE"
-    );
 
 
   const canPredictDisease =
@@ -136,6 +110,7 @@ function ConsultationDetails() {
 
 
   const canValidateDiseaseCase =
+    (user?.roles || []).includes("DOCTOR") &&
     hasPermission(
       permissions,
       "DISEASE_CASE_VALIDATE"
@@ -234,46 +209,6 @@ function ConsultationDetails() {
   ] = useState(null);
 
 
-  /* =======================================================
-     MEDICINE STATE
-  ======================================================= */
-
-  const [
-    medicines,
-    setMedicines,
-  ] = useState([]);
-
-  const [
-    dispensedMedicines,
-    setDispensedMedicines,
-  ] = useState([]);
-
-  const [
-    medicineLoading,
-    setMedicineLoading,
-  ] = useState(false);
-
-  const [
-    dispensingLoading,
-    setDispensingLoading,
-  ] = useState(false);
-
-  const [
-    dispensingSaving,
-    setDispensingSaving,
-  ] = useState(false);
-
-  const [
-    showDispensingForm,
-    setShowDispensingForm,
-  ] = useState(false);
-
-  const [
-    dispensingForm,
-    setDispensingForm,
-  ] = useState({
-    ...EMPTY_DISPENSING_FORM,
-  });
 
 
   /* =======================================================
@@ -400,85 +335,6 @@ function ConsultationDetails() {
   };
 
 
-  /* =======================================================
-     MEDICINE HELPERS
-  ======================================================= */
-
-  const getMedicineById = (
-    medicineId
-  ) => {
-    return medicines.find(
-      (medicine) =>
-        medicine.id ===
-        Number(medicineId)
-    );
-  };
-
-  const getMedicineName = (
-    medicineId
-  ) => {
-    const medicine =
-      getMedicineById(
-        medicineId
-      );
-
-    if (!medicine) {
-      return `Medicine #${medicineId}`;
-    }
-
-    const strength =
-      medicine.dosage_strength
-        ? ` ${medicine.dosage_strength}`
-        : "";
-
-    return `${medicine.name}${strength}`;
-  };
-
-  const getAvailableStock = (
-    medicine,
-    stockUnit
-  ) => {
-    if (!medicine) {
-      return 0;
-    }
-
-    if (
-      stockUnit === "PACKAGE"
-    ) {
-      return (
-        medicine.package_stock ??
-        0
-      );
-    }
-
-    return (
-      medicine.loose_stock ??
-      0
-    );
-  };
-
-  const getStockUnitLabel = (
-    medicine,
-    stockUnit
-  ) => {
-    if (!medicine) {
-      return "";
-    }
-
-    if (
-      stockUnit === "PACKAGE"
-    ) {
-      return (
-        medicine.package_unit ||
-        "package(s)"
-      );
-    }
-
-    return (
-      medicine.dispensing_unit ||
-      "piece(s)"
-    );
-  };
 
 
   /* =======================================================
@@ -721,96 +577,6 @@ function ConsultationDetails() {
     ]);
 
 
-  /* =======================================================
-     LOAD MEDICINES
-  ======================================================= */
-
-  const loadMedicines =
-    useCallback(async () => {
-      if (!canViewInventory) {
-        setMedicines([]);
-        return;
-      }
-
-      try {
-        setMedicineLoading(
-          true
-        );
-
-        const data =
-          await getMedicines(
-            "",
-            true
-          );
-
-        setMedicines(
-          Array.isArray(data)
-            ? data
-            : []
-        );
-
-      } catch (err) {
-        console.error(err);
-
-        setError(
-          getApiErrorMessage(
-            err,
-            "Unable to load medicines."
-          )
-        );
-
-      } finally {
-        setMedicineLoading(
-          false
-        );
-      }
-    }, [
-      canViewInventory,
-      getApiErrorMessage,
-    ]);
-
-
-  /* =======================================================
-     LOAD DISPENSING HISTORY
-  ======================================================= */
-
-  const loadDispensedMedicines =
-    useCallback(async () => {
-      try {
-        setDispensingLoading(
-          true
-        );
-
-        const data =
-          await getDispensedMedicines(
-            consultationId
-          );
-
-        setDispensedMedicines(
-          Array.isArray(data)
-            ? data
-            : []
-        );
-
-      } catch (err) {
-        console.error(err);
-
-        setError(
-          getApiErrorMessage(
-            err,
-            "Unable to load dispensed medicines."
-          )
-        );
-
-      } finally {
-        setDispensingLoading(
-          false
-        );
-      }
-    }, [
-      consultationId,
-      getApiErrorMessage,
-    ]);
 
 
   /* =======================================================
@@ -820,7 +586,6 @@ function ConsultationDetails() {
   useEffect(() => {
     loadConsultation();
     loadDiseaseCases();
-    loadDispensedMedicines();
 
     if (
       canPredictDisease
@@ -828,19 +593,11 @@ function ConsultationDetails() {
       loadPredictionHistory();
     }
 
-    if (
-      canViewInventory
-    ) {
-      loadMedicines();
-    }
 
   }, [
     canPredictDisease,
-    canViewInventory,
     loadConsultation,
     loadDiseaseCases,
-    loadDispensedMedicines,
-    loadMedicines,
     loadPredictionHistory,
   ]);
 
@@ -1171,207 +928,6 @@ function ConsultationDetails() {
     };
 
 
-  /* =======================================================
-     DISPENSING
-  ======================================================= */
-
-  const selectedMedicine =
-    useMemo(
-      () =>
-        medicines.find(
-          (medicine) =>
-            medicine.id ===
-            Number(
-              dispensingForm
-                .medicine_id
-            )
-        ),
-      [
-        dispensingForm
-          .medicine_id,
-        medicines,
-      ]
-    );
-
-  const availableStock =
-    getAvailableStock(
-      selectedMedicine,
-      dispensingForm
-        .stock_unit
-    );
-
-  const stockUnitLabel =
-    getStockUnitLabel(
-      selectedMedicine,
-      dispensingForm
-        .stock_unit
-    );
-
-  const handleDispensingChange = (
-    event
-  ) => {
-    const {
-      name,
-      value,
-    } = event.target;
-
-    setDispensingForm(
-      (current) => ({
-        ...current,
-        [name]: value,
-      })
-    );
-  };
-
-  const openDispensingForm =
-    () => {
-      if (
-        !canDispenseMedicine
-      ) {
-        return;
-      }
-
-      clearMessages();
-
-      setShowDispensingForm(
-        true
-      );
-    };
-
-  const resetDispensingForm =
-    () => {
-      setDispensingForm({
-        ...EMPTY_DISPENSING_FORM,
-      });
-
-      setShowDispensingForm(
-        false
-      );
-    };
-
-  const handleDispenseSubmit =
-    async (event) => {
-      event.preventDefault();
-
-      if (
-        !canDispenseMedicine
-      ) {
-        setError(
-          "You do not have permission to dispense medicine."
-        );
-
-        return;
-      }
-
-      try {
-        setDispensingSaving(
-          true
-        );
-
-        clearMessages();
-
-        const medicineId =
-          Number(
-            dispensingForm
-              .medicine_id
-          );
-
-        const quantity =
-          Number(
-            dispensingForm
-              .quantity
-          );
-
-        if (!medicineId) {
-          setError(
-            "Please select a medicine."
-          );
-
-          return;
-        }
-
-        if (
-          Number.isNaN(
-            quantity
-          ) ||
-          quantity <= 0
-        ) {
-          setError(
-            "Quantity must be greater than zero."
-          );
-
-          return;
-        }
-
-        if (
-          quantity >
-          availableStock
-        ) {
-          setError(
-            `Insufficient stock. Available: ${availableStock} ${stockUnitLabel}.`
-          );
-
-          return;
-        }
-
-        const payload = {
-          medicine_id:
-            medicineId,
-
-          quantity,
-
-          stock_unit:
-            dispensingForm
-              .stock_unit,
-
-          dosage_instruction:
-            textOrNull(
-              dispensingForm
-                .dosage_instruction
-            ),
-
-          remarks:
-            textOrNull(
-              dispensingForm
-                .remarks
-            ),
-        };
-
-        await dispenseMedicine(
-          consultationId,
-          payload
-        );
-
-        resetDispensingForm();
-
-        await Promise.all([
-          canViewInventory
-            ? loadMedicines()
-            : Promise.resolve(),
-
-          loadDispensedMedicines(),
-        ]);
-
-        setSuccess(
-          "Medicine dispensed successfully."
-        );
-
-      } catch (err) {
-        console.error(err);
-
-        setError(
-          getApiErrorMessage(
-            err,
-            "Unable to dispense medicine."
-          )
-        );
-
-      } finally {
-        setDispensingSaving(
-          false
-        );
-      }
-    };
 
 
   /* =======================================================
@@ -1448,8 +1004,7 @@ function ConsultationDetails() {
 
           <p>
             View consultation information,
-            clinical findings, disease cases,
-            and medicines dispensed.
+            clinical findings, and disease cases.
           </p>
 
         </div>
@@ -1654,9 +1209,7 @@ function ConsultationDetails() {
               <InfoItem
                 label="Assessment"
                 value={
-                  consultation
-                    .assessment ||
-                  "-"
+                  clinicalDisplay(consultation.assessment)
                 }
                 full
               />
@@ -1674,9 +1227,7 @@ function ConsultationDetails() {
               <InfoItem
                 label="Treatment Plan"
                 value={
-                  consultation
-                    .treatment_plan ||
-                  "-"
+                  clinicalDisplay(consultation.treatment_plan)
                 }
                 full
               />
@@ -1684,9 +1235,7 @@ function ConsultationDetails() {
               <InfoItem
                 label="Notes"
                 value={
-                  consultation
-                    .notes ||
-                  "-"
+                  clinicalDisplay(consultation.notes)
                 }
                 full
               />
@@ -2209,11 +1758,13 @@ function ConsultationDetails() {
                     </div>
 
 
+                    <PredictionExplanation
+                      explanation={analysis.explanation}
+                      historical
+                    />
+
                     <div className="consultation-ml-history-disclaimer">
-                      {
-                        analysis
-                          .decision_support_notice
-                      }
+                      {modelNoticeDisplay(analysis.decision_support_notice)}
                     </div>
 
                   </article>
@@ -2548,395 +2099,6 @@ function ConsultationDetails() {
       </section>
 
 
-      {/* ===================================================
-          MEDICINE DISPENSING
-      =================================================== */}
-
-      <section className="consultation-details-card">
-
-        <div className="consultation-section-header">
-
-          <div>
-
-            <h2>
-              Medicines Dispensed
-            </h2>
-
-            <p>
-              Medicines issued during this
-              consultation.
-            </p>
-
-          </div>
-
-
-          {canDispenseMedicine &&
-            !showDispensingForm && (
-
-              <button
-                type="button"
-                className="app-button app-button-primary"
-                onClick={
-                  openDispensingForm
-                }
-              >
-                + Dispense Medicine
-              </button>
-
-            )}
-
-        </div>
-
-
-        {canDispenseMedicine &&
-          showDispensingForm && (
-
-            <form
-              className="dispensing-form"
-              onSubmit={
-                handleDispenseSubmit
-              }
-            >
-
-              <div className="consultation-form-section-title">
-                Dispense Medicine
-              </div>
-
-
-              <div className="consultation-field consultation-field-full">
-
-                <label htmlFor="medicine_id">
-                  Medicine
-                </label>
-
-                <select
-                  id="medicine_id"
-                  name="medicine_id"
-                  value={
-                    dispensingForm
-                      .medicine_id
-                  }
-                  onChange={
-                    handleDispensingChange
-                  }
-                  required
-                  disabled={
-                    medicineLoading
-                  }
-                >
-                  <option value="">
-                    {medicineLoading
-                      ? "Loading medicines..."
-                      : "Select Medicine"}
-                  </option>
-
-                  {medicines.map(
-                    (medicine) => (
-
-                      <option
-                        key={
-                          medicine.id
-                        }
-                        value={
-                          medicine.id
-                        }
-                      >
-                        {medicine.name}
-
-                        {medicine
-                          .dosage_strength
-                          ? ` - ${medicine.dosage_strength}`
-                          : ""}
-                      </option>
-
-                    )
-                  )}
-                </select>
-
-              </div>
-
-
-              {selectedMedicine && (
-
-                <div className="dispensing-stock-summary">
-
-                  <div>
-                    <span>
-                      Package Stock
-                    </span>
-
-                    <strong>
-                      {
-                        selectedMedicine
-                          .package_stock
-                      }{" "}
-                      {selectedMedicine
-                        .package_unit ||
-                        "package(s)"}
-                    </strong>
-                  </div>
-
-
-                  <div>
-                    <span>
-                      Loose Stock
-                    </span>
-
-                    <strong>
-                      {
-                        selectedMedicine
-                          .loose_stock
-                      }{" "}
-                      {selectedMedicine
-                        .dispensing_unit ||
-                        "piece(s)"}
-                    </strong>
-                  </div>
-
-                </div>
-
-              )}
-
-
-              <div className="consultation-field">
-
-                <label htmlFor="stock_unit">
-                  Dispense From
-                </label>
-
-                <select
-                  id="stock_unit"
-                  name="stock_unit"
-                  value={
-                    dispensingForm
-                      .stock_unit
-                  }
-                  onChange={
-                    handleDispensingChange
-                  }
-                >
-                  <option value="LOOSE">
-                    Loose Stock
-                  </option>
-
-                  <option value="PACKAGE">
-                    Package Stock
-                  </option>
-                </select>
-
-              </div>
-
-
-              <ConsultationInput
-                label={`Quantity${
-                  stockUnitLabel
-                    ? ` (${stockUnitLabel})`
-                    : ""
-                }`}
-                name="quantity"
-                type="number"
-                min="1"
-                max={
-                  availableStock > 0
-                    ? availableStock
-                    : undefined
-                }
-                value={
-                  dispensingForm
-                    .quantity
-                }
-                onChange={
-                  handleDispensingChange
-                }
-                required
-              />
-
-
-              {selectedMedicine && (
-
-                <div className="dispensing-available consultation-field-full">
-
-                  Available:{" "}
-
-                  <strong>
-                    {availableStock}{" "}
-                    {stockUnitLabel}
-                  </strong>
-
-                </div>
-
-              )}
-
-
-              <ConsultationTextarea
-                label="Dosage Instructions"
-                name="dosage_instruction"
-                value={
-                  dispensingForm
-                    .dosage_instruction
-                }
-                onChange={
-                  handleDispensingChange
-                }
-                placeholder="e.g. Take 1 tablet once daily"
-              />
-
-
-              <ConsultationTextarea
-                label="Remarks"
-                name="remarks"
-                value={
-                  dispensingForm
-                    .remarks
-                }
-                onChange={
-                  handleDispensingChange
-                }
-              />
-
-
-              <div className="consultation-form-actions">
-
-                <button
-                  type="submit"
-                  className="app-button app-button-primary"
-                  disabled={
-                    dispensingSaving ||
-                    !selectedMedicine ||
-                    availableStock <= 0
-                  }
-                >
-                  {dispensingSaving
-                    ? "Dispensing..."
-                    : "Dispense Medicine"}
-                </button>
-
-
-                <button
-                  type="button"
-                  className="app-button app-button-secondary"
-                  onClick={
-                    resetDispensingForm
-                  }
-                  disabled={
-                    dispensingSaving
-                  }
-                >
-                  Cancel
-                </button>
-
-              </div>
-
-            </form>
-
-          )}
-
-
-        <div className="dispensing-history">
-
-          <h3>
-            Dispensing History
-          </h3>
-
-
-          {dispensingLoading ? (
-
-            <div className="consultation-empty">
-              Loading dispensed medicines...
-            </div>
-
-          ) : dispensedMedicines.length ===
-            0 ? (
-
-            <div className="consultation-empty">
-              No medicines dispensed for
-              this consultation.
-            </div>
-
-          ) : (
-
-            <div className="consultation-table-wrap">
-
-              <table className="consultation-table">
-
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Medicine</th>
-                    <th>Quantity</th>
-                    <th>Unit</th>
-                    <th>
-                      Dosage Instructions
-                    </th>
-                    <th>Remarks</th>
-                  </tr>
-                </thead>
-
-
-                <tbody>
-
-                  {dispensedMedicines.map(
-                    (item) => (
-
-                      <tr
-                        key={
-                          item.id
-                        }
-                      >
-
-                        <td>
-                          {formatDateTime(
-                            item.dispensed_at
-                          )}
-                        </td>
-
-                        <td>
-                          <strong>
-                            {getMedicineName(
-                              item.medicine_id
-                            )}
-                          </strong>
-                        </td>
-
-                        <td>
-                          {item.quantity}
-                        </td>
-
-                        <td>
-                          {item.stock_unit}
-                        </td>
-
-                        <td>
-                          {
-                            item
-                              .dosage_instruction ||
-                            "-"
-                          }
-                        </td>
-
-                        <td>
-                          {
-                            item.remarks ||
-                            "-"
-                          }
-                        </td>
-
-                      </tr>
-
-                    )
-                  )}
-
-                </tbody>
-
-              </table>
-
-            </div>
-
-          )}
-
-        </div>
-
-      </section>
 
     </div>
   );

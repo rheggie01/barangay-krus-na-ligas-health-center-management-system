@@ -1,0 +1,131 @@
+.hp-xai-panel {
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 18px;
+  margin: 16px 0;
+  background: var(--card-bg, transparent);
+  color: inherit;
+  min-width: 0;
+}
+
+.hp-xai-heading > span {
+  color: #0d9488;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+}
+
+.hp-xai-heading h3 {
+  margin: 6px 0;
+  font-size: 18px;
+}
+
+.hp-xai-heading p,
+.hp-xai-description {
+  font-size: 13px;
+  line-height: 1.6;
+  opacity: .85;
+}
+
+.hp-xai-score {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.hp-xai-score strong {
+  color: #0d9488;
+  font-size: 24px;
+}
+
+.hp-xai-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  margin: 15px 0;
+}
+
+.hp-xai-factor {
+  padding: 10px 0;
+}
+
+.hp-xai-factor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+
+.hp-xai-factor-header small {
+  display: block;
+  font-size: 11px;
+  opacity: .8;
+  margin-top: 4px;
+}
+
+.hp-xai-positive {
+  color: #0d9488;
+  font-weight: 600;
+}
+
+.hp-xai-negative {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.hp-xai-track {
+  height: 8px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, .22);
+  overflow: hidden;
+}
+
+.hp-xai-bar {
+  height: 100%;
+  border-radius: 8px;
+}
+
+.hp-xai-bar-positive {
+  background: #0d9488;
+}
+
+.hp-xai-bar-negative {
+  background: #d97706;
+}
+
+.hp-xai-more {
+  margin: 15px 0;
+  font-size: 13px;
+}
+
+.hp-xai-more summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.hp-xai-notice {
+  margin-top: 16px;
+  background: rgba(217, 119, 6, .08);
+  border-left: 3px solid #d97706;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 4px;
+}
+
+.hp-xai-notice p {
+  margin: 5px 0 0;
+}
+
+.hp-xai-empty {
+  margin: 10px 0;
+  font-size: 12px;
+  opacity: .8;
+}

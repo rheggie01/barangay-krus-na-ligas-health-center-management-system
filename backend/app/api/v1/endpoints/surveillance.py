@@ -300,3 +300,188 @@ def disease_cases_by_street(
         include_sensitive=False,
         sensitive_only=False,
     )
+
+
+
+# =====================================================
+# DEMOGRAPHIC DISEASE ANALYTICS
+# =====================================================
+
+from app.services.demographic_service import (
+    get_demographic_analytics,
+)
+
+
+@router.get("/demographics")
+def demographic_disease_analytics(
+
+    start_date: date | None = Query(
+        default=None
+    ),
+
+    end_date: date | None = Query(
+        default=None
+    ),
+
+    disease_code: str | None = Query(
+        default=None,
+        max_length=100
+    ),
+
+    street: str | None = Query(
+        default=None,
+        max_length=150
+    ),
+
+    db: Session = Depends(get_db),
+
+    current_user: User = Depends(
+        require_permission("SURVEILLANCE_VIEW")
+    ),
+):
+
+    validate_date_range(
+        start_date,
+        end_date
+    )
+
+    try:
+
+        return get_demographic_analytics(
+
+            db=db,
+
+            start_date=start_date,
+
+            end_date=end_date,
+
+            disease_code=disease_code,
+
+            street=street,
+        )
+
+    except ValueError as exc:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail=str(exc),
+
+        ) from exc
+
+
+
+# =====================================================
+# ENVIRONMENTAL RESEARCH ANALYTICS
+# =====================================================
+
+from app.services.environmental_service import (
+    get_environmental_analytics,
+)
+
+
+@router.get("/environmental")
+def environmental_analytics(
+
+    disease_code: str = Query(
+        default="DENGUE",
+        max_length=100
+    ),
+
+    year: int | None = Query(
+        default=None,
+        ge=2021,
+        le=2026
+    ),
+
+    start_date: date | None = Query(default=None),
+
+    end_date: date | None = Query(default=None),
+
+    db: Session = Depends(get_db),
+
+    current_user: User = Depends(
+        require_permission("SURVEILLANCE_VIEW")
+    ),
+):
+
+    try:
+
+        return get_environmental_analytics(
+            db,
+            disease_code=disease_code,
+            year=year,
+            start_date=start_date,
+            end_date=end_date
+        )
+
+    except ValueError as exc:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
+        ) from exc
+
+    except FileNotFoundError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Historical weather dataset unavailable."
+        ) from exc
+
+
+
+from app.services.outbreak_service import (
+    get_outbreak_monitoring,
+)
+
+
+@router.get("/outbreak-monitoring")
+def outbreak_monitoring(
+
+    db: Session = Depends(get_db),
+
+    current_user: User = Depends(
+        require_permission("SURVEILLANCE_VIEW")
+    ),
+):
+
+    try:
+
+        return get_outbreak_monitoring(db)
+
+    except FileNotFoundError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Historical forecast report unavailable."
+        ) from exc
+
+
+# =====================================================
+# LIVE ENVIRONMENTAL WEATHER MONITORING
+# =====================================================
+
+from app.services.live_weather_service import (
+    get_live_weather,
+)
+
+
+@router.get("/live-weather")
+def live_weather(
+    force_refresh: bool = Query(default=False),
+    current_user: User = Depends(
+        require_permission("SURVEILLANCE_VIEW")
+    ),
+):
+    try:
+        return get_live_weather(
+            force_refresh=force_refresh
+        )
+
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc),
+        ) from exc

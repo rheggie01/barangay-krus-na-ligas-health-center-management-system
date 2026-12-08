@@ -307,8 +307,8 @@ def deactivate_user(
             subject_label_snapshot=f"@{user.username}",
             description=(
                 "Deactivated previously approved account "
-                f"{user.username}. Historical clinical, "
-                "inventory, dispensing, and audit records "
+                f"{user.username}. Historical clinical "
+                "and audit records "
                 "were preserved."
             ),
             ip_address=get_request_ip(request),
@@ -418,8 +418,8 @@ def delete_inactive_staff_account(
             ),
             description=(
                 "Soft-deleted inactive staff account "
-                f"@{username}. Historical clinical, "
-                "inventory, dispensing, and audit records "
+                f"@{username}. Historical clinical "
+                "and audit records "
                 "were preserved."
             ),
             ip_address=get_request_ip(request),

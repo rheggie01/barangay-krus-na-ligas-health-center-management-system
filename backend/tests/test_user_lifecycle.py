@@ -177,8 +177,6 @@ def test_unreferenced_pending_account_can_be_deleted(monkeypatch):
         "get_user_reference_counts",
         lambda *_args: {
             "consultations": 0,
-            "consultation_medicines": 0,
-            "inventory_transactions": 0,
             "disease_cases_recorded": 0,
             "disease_cases_validated": 0,
             "patient_histories": 0,

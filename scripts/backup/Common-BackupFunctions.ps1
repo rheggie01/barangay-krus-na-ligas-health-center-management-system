@@ -1,4 +1,4 @@
-Set-StrictMode -Version Latest
+﻿Set-StrictMode -Version Latest
 
 function Get-ProjectRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -13,14 +13,66 @@ function Get-BackupSettings {
     $examplePath = Join-Path $ProjectRoot "scripts\backup\backup-settings.example.json"
 
     if (Test-Path $localPath) {
-        return Get-Content $localPath -Raw | ConvertFrom-Json
+        $settings = Get-Content $localPath -Raw | ConvertFrom-Json
+    }
+    elseif (Test-Path $examplePath) {
+        $settings = Get-Content $examplePath -Raw | ConvertFrom-Json
+    }
+    else {
+        throw "Backup settings file not found."
     }
 
-    if (-not (Test-Path $examplePath)) {
-        throw "Backup settings file not found: $examplePath"
+    $testMode = (
+        [System.Environment]::GetEnvironmentVariable(
+            "HEALTHPREDICT_BACKUP_TEST_MODE", "Process"
+        ) -eq "1"
+    )
+
+    $runtimeDb = [System.Environment]::GetEnvironmentVariable(
+        "DATABASE_NAME", "Process"
+    )
+
+    if ($testMode -or $null -ne $runtimeDb) {
+        $defaults = Read-DotEnv -Path (
+            Join-Path $ProjectRoot "backend\.env"
+        )
+
+        $defaultDb = $defaults["DATABASE_NAME"]
+
+        if ([string]::IsNullOrWhiteSpace($defaultDb) -or
+            [string]::IsNullOrWhiteSpace($runtimeDb)) {
+            throw "Database configuration is incomplete."
+        }
+
+        if ($testMode) {
+            if ($runtimeDb -eq $defaultDb) {
+                throw "Test mode cannot target the default database."
+            }
+
+            if ($runtimeDb -notmatch '^[A-Za-z0-9_]+$') {
+                throw "Invalid test database name."
+            }
+
+            $baseRoot = Resolve-ConfiguredPath `
+                -ProjectRoot $ProjectRoot `
+                -PathValue ([string]$settings.BackupRoot)
+
+            if ([string]::IsNullOrWhiteSpace($baseRoot)) {
+                throw "Backup root is not configured."
+            }
+
+            $settings.BackupRoot = Join-Path (
+                Join-Path $baseRoot "Testing"
+            ) $runtimeDb
+
+            $settings.Cloud.Enabled = $false
+        }
+        elseif ($runtimeDb -cne $defaultDb) {
+            throw "Non-default database requires backup test mode."
+        }
     }
 
-    return Get-Content $examplePath -Raw | ConvertFrom-Json
+    return $settings
 }
 
 function Resolve-ConfiguredPath {
@@ -105,6 +157,16 @@ function Get-DatabaseConfig {
     )
 
     foreach ($key in $required) {
+        # Prefer runtime environment variables over .env defaults.
+        $runtimeValue = [System.Environment]::GetEnvironmentVariable(
+            $key,
+            "Process"
+        )
+
+        if ($null -ne $runtimeValue) {
+            $env[$key] = $runtimeValue
+        }
+
         if (-not $env.ContainsKey($key)) {
             throw "Missing $key in backend\.env"
         }
@@ -290,7 +352,11 @@ function Remove-OldBackups {
         return
     }
 
-    Get-ChildItem $Folder -File |
+    Get-ChildItem -LiteralPath $Folder -File |
+        Where-Object {
+            $_.Extension -in @(".sql", ".7z") -and
+            $_.Length -gt 0
+        } |
         Sort-Object LastWriteTime -Descending |
         Select-Object -Skip $Keep |
         Remove-Item -Force

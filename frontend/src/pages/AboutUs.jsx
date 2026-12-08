@@ -52,8 +52,8 @@ function AboutUs() {
           A web-based health center information
           system developed to support efficient
           patient record management, consultations,
-          disease surveillance, medicine inventory
-          monitoring, forecasting, reporting, and
+          disease surveillance, disease forecasting,
+          reporting, and
           operational decision support.
         </p>
 
@@ -66,7 +66,6 @@ function AboutUs() {
             A Predictive Analytics-Driven Barangay
             Health Center Management System Using
             Machine Learning for Disease Surveillance
-            and Medicine-Based Resource Allocation
           </strong>
         </div>
 
@@ -88,8 +87,8 @@ function AboutUs() {
             The system centralizes important health
             center information so authorized personnel
             can manage records, review consultations,
-            monitor disease activity, track medicine
-            availability, and prepare reports more
+            monitor disease activity, review forecasts,
+            and prepare reports more
             efficiently.
           </p>
         </article>
@@ -107,8 +106,7 @@ function AboutUs() {
           <p>
             It was designed to help Barangay Krus na
             Ligas Health Center organize day-to-day
-            operations, monitor health trends and
-            medicine stocks, and provide clear
+            operations, monitor health trends, and provide clear
             information that can support planning and
             decision-making.
           </p>

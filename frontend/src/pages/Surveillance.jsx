@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useMemo,
@@ -19,7 +20,10 @@ import {
   updateDiseaseCaseValidation,
 } from "../api/diseaseCaseApi";
 
-import SurveillanceMap from "../components/SurveillanceMap";
+import SurveillanceMap, {
+  aggregateStreetCases,
+  normalizeStreet
+} from "../components/SurveillanceMap";
 
 import {
   useAuth,
@@ -320,6 +324,9 @@ function getApiErrorMessage(
 
 function Surveillance() {
 
+
+
+
   const {
     user,
   } = useAuth();
@@ -337,6 +344,7 @@ function Surveillance() {
 
 
   const canValidateDiseaseCases =
+    (user?.roles || []).includes("DOCTOR") &&
     hasPermission(
       permissions,
       "DISEASE_CASE_VALIDATE"
@@ -609,6 +617,8 @@ function Surveillance() {
             weeklyData
           )
         );
+
+
 
 
       } catch (err) {
@@ -1254,147 +1264,33 @@ function Surveillance() {
   // UNIQUE STREETS
   // =======================================================
 
-  const uniqueStreets =
-    useMemo(
-      () => {
 
-        const streets =
-          streetCases
-            .map(
-              (
-                item
-              ) =>
-                item.street?.trim()
-            )
-            .filter(
-              (
-                street
-              ) =>
-                street &&
-                street
-                  .toLowerCase() !==
-                  "unknown"
-            );
+  const uniqueStreets = useMemo(
+    () => aggregateStreetCases(streetCases)
+      .filter(item =>
+        item.street !== "Unknown" &&
+        item.street !== "Unmapped street"
+      ).length,
+    [streetCases]
+  );
 
 
-        return new Set(
-          streets
-        ).size;
 
-      },
-      [
-        streetCases,
-      ]
-    );
+  const streetHotspots = useMemo(
+    () => aggregateStreetCases(streetCases)
+      .filter(item =>
+        item.street !== "Unknown" &&
+        item.street !== "Unmapped street"
+      )
+      .slice(0, 5)
+      .map(item => ({
+        street: item.street,
+        caseCount: item.totalCases,
+        diseases: item.diseases
+      })),
+    [streetCases]
+  );
 
-
-  // =======================================================
-  // STREET HOTSPOTS
-  // =======================================================
-
-  const streetHotspots =
-    useMemo(
-      () => {
-
-        const grouped =
-          new Map();
-
-
-        for (
-          const item
-          of streetCases
-        ) {
-
-          const street =
-            item.street?.trim();
-
-
-          if (
-            !street ||
-            street
-              .toLowerCase() ===
-              "unknown"
-          ) {
-            continue;
-          }
-
-
-          const count =
-            Number(
-              item.case_count ||
-                0
-            );
-
-
-          if (
-            !grouped.has(
-              street
-            )
-          ) {
-
-            grouped.set(
-              street,
-              {
-                street,
-                caseCount: 0,
-                diseases: [],
-              }
-            );
-
-          }
-
-
-          const hotspot =
-            grouped.get(
-              street
-            );
-
-
-          hotspot.caseCount +=
-            count;
-
-
-          hotspot.diseases.push(
-            {
-              name:
-                item.name,
-
-              code:
-                item.code,
-
-              count,
-            }
-          );
-
-        }
-
-
-        return Array.from(
-          grouped.values()
-        )
-          .sort(
-            (
-              a,
-              b
-            ) =>
-              b.caseCount -
-              a.caseCount
-          )
-          .slice(
-            0,
-            5
-          );
-
-      },
-      [
-        streetCases,
-      ]
-    );
-
-
-  // =======================================================
-  // PERIOD LABEL
-  // =======================================================
 
   const periodLabel =
     useMemo(
@@ -2146,7 +2042,7 @@ function Surveillance() {
               surveillanceScope ===
                 SURVEILLANCE_SCOPES.SENSITIVE
                 ? "Location Detail"
-                : "Streets With Cases"
+                : "Displayed Mapped Streets"
             }
             value={
               surveillanceScope ===
@@ -2301,6 +2197,9 @@ function Surveillance() {
       </section>
 
 
+
+
+
       {/* ===================================================
           OUTBREAK MAP / SENSITIVE PRIVACY GUARD
       ==================================================== */}
@@ -2342,7 +2241,7 @@ function Surveillance() {
 
           <>
             <CardHeader
-              title="Disease Outbreak Map"
+              title="Geographic Disease Case Map"
               description={
                 selectedDisease
                   ? `Street-level distribution of ${selectedDisease.name} cases in Krus na Ligas.`
@@ -2683,11 +2582,11 @@ function Surveillance() {
       <section className="surveillance-card">
 
         <CardHeader
-          title="Cases by Street"
+          title="Displayed Cases by Street"
           description={
             selectedDisease
               ? `${selectedDisease.name} cases grouped by patient street.`
-              : "Validated disease cases grouped by patient street."
+              : "Target disease case groups meeting the minimum display count of five."
           }
         />
 
@@ -2757,8 +2656,7 @@ function Surveillance() {
                         <strong>
 
                           {
-                            item.street ||
-                            "Unknown"
+                            normalizeStreet(item.street)
                           }
 
                         </strong>
@@ -2831,7 +2729,7 @@ function Surveillance() {
       <section className="surveillance-card">
 
         <CardHeader
-          title="Street Hotspots"
+          title="Street Case Count Ranking"
           description={
             selectedDisease
               ? `Streets with the highest number of ${selectedDisease.name} cases.`

@@ -5,14 +5,6 @@ import {
 } from "react";
 
 import {
-  getMedicines,
-} from "../api/medicineApi";
-
-import {
-  getInventoryTransactions,
-} from "../api/inventoryApi";
-
-import {
   getPaginatedPatients,
 } from "../api/patientApi";
 
@@ -25,8 +17,6 @@ import {
 import {
   getDiseaseForecast,
   getDiseaseForecastCatalog,
-  getMedicineForecast,
-  getMedicineForecasts,
 } from "../api/forecastApi";
 
 import {
@@ -58,45 +48,11 @@ const REPORT_TYPE = {
     "CONSULTATION_REPORT",
   DISEASE:
     "DISEASE_SURVEILLANCE",
-  INVENTORY:
-    "MEDICINE_INVENTORY",
-  STOCK:
-    "STOCK_MOVEMENT",
   FORECAST:
     "FORECAST_REPORT",
 };
 
 
-const FORECAST_SCOPE = {
-  DISEASE:
-    "DISEASE",
-  MEDICINE:
-    "MEDICINE",
-};
-
-
-const STOCK_TYPES = [
-  {
-    value: "ALL",
-    label: "All Transactions",
-  },
-  {
-    value: "STOCK_IN",
-    label: "Stock In",
-  },
-  {
-    value: "ADJUSTMENT_IN",
-    label: "Adjustment In",
-  },
-  {
-    value: "ADJUSTMENT_OUT",
-    label: "Adjustment Out",
-  },
-  {
-    value: "DISPENSE",
-    label: "Dispensed",
-  },
-];
 
 
 /* =========================================================
@@ -457,134 +413,6 @@ function getAgeGroup(
 }
 
 
-function getStockQuantity(
-  medicine
-) {
-  const packageStock =
-    Number(
-      medicine
-        ?.package_stock ??
-        0
-    );
-
-  const looseStock =
-    Number(
-      medicine
-        ?.loose_stock ??
-        0
-    );
-
-  const unitsPerPackage =
-    Number(
-      medicine
-        ?.units_per_package ??
-        0
-    );
-
-  if (
-    unitsPerPackage > 0
-  ) {
-    return (
-      packageStock *
-        unitsPerPackage +
-      looseStock
-    );
-  }
-
-  return (
-    packageStock +
-    looseStock
-  );
-}
-
-
-function getStockStatus(
-  medicine
-) {
-  const stock =
-    getStockQuantity(
-      medicine
-    );
-
-  const reorderLevel =
-    Number(
-      medicine
-        ?.reorder_level ??
-        0
-    );
-
-  if (stock <= 0) {
-    return "OUT OF STOCK";
-  }
-
-  if (
-    stock <=
-    reorderLevel
-  ) {
-    return "LOW STOCK";
-  }
-
-  return "IN STOCK";
-}
-
-
-function getStockDisplay(
-  medicine
-) {
-  const parts = [];
-
-  const packageStock =
-    Number(
-      medicine
-        ?.package_stock ??
-        0
-    );
-
-  const looseStock =
-    Number(
-      medicine
-        ?.loose_stock ??
-        0
-    );
-
-  if (
-    packageStock > 0
-  ) {
-    parts.push(
-      `${packageStock} ${
-        medicine
-          ?.package_unit ||
-        "package(s)"
-      }`
-    );
-  }
-
-  if (
-    looseStock > 0
-  ) {
-    parts.push(
-      `${looseStock} ${
-        medicine
-          ?.dispensing_unit ||
-        "piece(s)"
-      }`
-    );
-  }
-
-  if (
-    parts.length === 0
-  ) {
-    return `0 ${
-      medicine
-        ?.dispensing_unit ||
-      "piece(s)"
-    }`;
-  }
-
-  return parts.join(
-    " + "
-  );
-}
 
 
 function csvCell(
@@ -685,11 +513,6 @@ function Reports() {
       "SURVEILLANCE_VIEW"
     );
 
-  const canViewInventory =
-    hasPermission(
-      permissions,
-      "INVENTORY_VIEW"
-    );
 
   const canViewForecast =
     hasPermission(
@@ -745,26 +568,7 @@ function Reports() {
           );
         }
 
-        if (
-          canViewInventory
-        ) {
-          options.push(
-            {
-              value:
-                REPORT_TYPE
-                  .INVENTORY,
-              label:
-                "Medicine Inventory Report",
-            },
-            {
-              value:
-                REPORT_TYPE
-                  .STOCK,
-              label:
-                "Medicine Dispensing / Stock Movement Report",
-            }
-          );
-        }
+
 
         if (
           canViewForecast
@@ -775,7 +579,7 @@ function Reports() {
                 REPORT_TYPE
                   .FORECAST,
               label:
-                "Forecast Report",
+                "Disease Forecast Report",
             }
           );
         }
@@ -785,7 +589,6 @@ function Reports() {
       [
         canViewPatients,
         canViewSurveillance,
-        canViewInventory,
         canViewForecast,
       ]
     );
@@ -819,19 +622,6 @@ function Reports() {
     "GENERAL"
   );
 
-  const [
-    stockType,
-    setStockType,
-  ] = useState(
-    "ALL"
-  );
-
-  const [
-    forecastScope,
-    setForecastScope,
-  ] = useState(
-    FORECAST_SCOPE.DISEASE
-  );
 
   const [
     selectedForecastCode,
@@ -843,10 +633,6 @@ function Reports() {
     setDiseaseCatalog,
   ] = useState([]);
 
-  const [
-    medicineForecastOptions,
-    setMedicineForecastOptions,
-  ] = useState([]);
 
   const [
     forecastOptionsLoading,
@@ -974,10 +760,6 @@ function Reports() {
               ""
             );
 
-            if (
-              forecastScope ===
-              FORECAST_SCOPE.DISEASE
-            ) {
               const data =
                 await getDiseaseForecastCatalog(
                   {
@@ -1015,30 +797,6 @@ function Reports() {
                   ""
               );
 
-            } else {
-
-              const data =
-                await getMedicineForecasts();
-
-              if (!active) {
-                return;
-              }
-
-              const rows =
-                Array.isArray(data)
-                  ? data
-                  : [];
-
-              setMedicineForecastOptions(
-                rows
-              );
-
-              setSelectedForecastCode(
-                rows[0]
-                  ?.medicine_code ||
-                  ""
-              );
-            }
 
           } catch (err) {
 
@@ -1072,7 +830,6 @@ function Reports() {
     },
     [
       reportType,
-      forecastScope,
       canViewForecast,
       canViewSensitive,
     ]
@@ -1166,15 +923,10 @@ function Reports() {
         REPORT_TYPE.DISEASE
         ? diseaseScope
         : null,
-    stock_transaction_type:
-      reportType ===
-        REPORT_TYPE.STOCK
-        ? stockType
-        : null,
     forecast_scope:
       reportType ===
         REPORT_TYPE.FORECAST
-        ? forecastScope
+        ? "DISEASE"
         : null,
     forecast_code:
       reportType ===
@@ -1335,7 +1087,7 @@ function Reports() {
                 label:
                   "Period",
                 value:
-                  `${formatDate(startDate)} – ${formatDate(endDate)}`,
+                  `${formatDate(startDate)} â€“ ${formatDate(endDate)}`,
               },
               {
                 label:
@@ -1462,7 +1214,7 @@ function Reports() {
                 label:
                   "Period",
                 value:
-                  `${formatDate(startDate)} – ${formatDate(endDate)}`,
+                  `${formatDate(startDate)} â€“ ${formatDate(endDate)}`,
               },
               {
                 label:
@@ -1586,7 +1338,7 @@ function Reports() {
                 label:
                   "Period",
                 value:
-                  `${formatDate(startDate)} – ${formatDate(endDate)}`,
+                  `${formatDate(startDate)} â€“ ${formatDate(endDate)}`,
               },
               {
                 label:
@@ -1618,354 +1370,6 @@ function Reports() {
         }
 
 
-        /* ---------------------------------------------------
-           MEDICINE INVENTORY
-        --------------------------------------------------- */
-
-        if (
-          reportType ===
-          REPORT_TYPE.INVENTORY
-        ) {
-          const data =
-            await getMedicines(
-              "",
-              false
-            );
-
-          const medicines =
-            Array.isArray(data)
-              ? data
-              : [];
-
-          const rows =
-            medicines.map(
-              (medicine) => ({
-                code:
-                  medicine.code,
-                medicine:
-                  medicine.name,
-                generic:
-                  medicine
-                    .generic_name ||
-                  "—",
-                strength:
-                  medicine
-                    .dosage_strength ||
-                  "—",
-                form:
-                  medicine
-                    .dosage_form ||
-                  "—",
-                current_stock:
-                  getStockDisplay(
-                    medicine
-                  ),
-                reorder_level:
-                  medicine
-                    .reorder_level ??
-                  0,
-                status:
-                  getStockStatus(
-                    medicine
-                  ),
-              })
-            );
-
-          const lowStock =
-            rows.filter(
-              (item) =>
-                item.status ===
-                "LOW STOCK"
-            ).length;
-
-          const outOfStock =
-            rows.filter(
-              (item) =>
-                item.status ===
-                "OUT OF STOCK"
-            ).length;
-
-          nextReport = {
-            title:
-              "Medicine Inventory Report",
-            subtitle:
-              "Current medicine master list and usable stock snapshot.",
-            columns: [
-              {
-                key: "code",
-                label: "Code",
-              },
-              {
-                key:
-                  "medicine",
-                label:
-                  "Medicine",
-              },
-              {
-                key:
-                  "generic",
-                label:
-                  "Generic",
-              },
-              {
-                key:
-                  "strength",
-                label:
-                  "Strength",
-              },
-              {
-                key: "form",
-                label: "Form",
-              },
-              {
-                key:
-                  "current_stock",
-                label:
-                  "Current Stock",
-              },
-              {
-                key:
-                  "reorder_level",
-                label:
-                  "Reorder Level",
-              },
-              {
-                key:
-                  "status",
-                label:
-                  "Status",
-              },
-            ],
-            rows,
-            meta: [
-              {
-                label:
-                  "Medicines",
-                value:
-                  rows.length
-                    .toLocaleString(
-                      "en-PH"
-                    ),
-              },
-              {
-                label:
-                  "Low Stock",
-                value:
-                  lowStock
-                    .toLocaleString(
-                      "en-PH"
-                    ),
-              },
-              {
-                label:
-                  "Out of Stock",
-                value:
-                  outOfStock
-                    .toLocaleString(
-                      "en-PH"
-                    ),
-              },
-            ],
-            notes: [
-              "Inventory is a current snapshot; the date-range filter does not apply to this report type.",
-            ],
-          };
-        }
-
-
-        /* ---------------------------------------------------
-           STOCK MOVEMENT / DISPENSING
-        --------------------------------------------------- */
-
-        if (
-          reportType ===
-          REPORT_TYPE.STOCK
-        ) {
-          const [
-            transactionData,
-            medicineData,
-          ] = await Promise.all([
-            getInventoryTransactions(),
-            getMedicines(
-              "",
-              false
-            ),
-          ]);
-
-          const transactions =
-            Array.isArray(
-              transactionData
-            )
-              ? transactionData
-              : [];
-
-          const medicines =
-            Array.isArray(
-              medicineData
-            )
-              ? medicineData
-              : [];
-
-          const medicineMap =
-            new Map(
-              medicines.map(
-                (medicine) => [
-                  medicine.id,
-                  medicine,
-                ]
-              )
-            );
-
-          const rows =
-            transactions
-              .filter(
-                (item) =>
-                  isWithinRange(
-                    item
-                      .created_at,
-                    startDate,
-                    endDate
-                  )
-              )
-              .filter(
-                (item) =>
-                  stockType ===
-                    "ALL" ||
-                  item
-                    .transaction_type ===
-                    stockType
-              )
-              .map(
-                (item) => {
-
-                  const medicine =
-                    medicineMap.get(
-                      item
-                        .medicine_id
-                    );
-
-                  return {
-                    date:
-                      formatDateTime(
-                        item
-                          .created_at
-                      ),
-                    code:
-                      medicine
-                        ?.code ||
-                      `#${item
-                        .medicine_id}`,
-                    medicine:
-                      medicine
-                        ?.name ||
-                      `Medicine #${item
-                        .medicine_id}`,
-                    type:
-                      titleCase(
-                        item
-                          .transaction_type
-                      ),
-                    quantity:
-                      item
-                        .quantity,
-                    unit:
-                      titleCase(
-                        item
-                          .stock_unit
-                      ),
-                    reference:
-                      item
-                        .reference ||
-                      "—",
-                    reason:
-                      item
-                        .reason ||
-                      "—",
-                  };
-                }
-              );
-
-          nextReport = {
-            title:
-              "Medicine Dispensing / Stock Movement Report",
-            subtitle:
-              "Stock-in, adjustments, and dispensing activity within the selected period.",
-            columns: [
-              {
-                key: "date",
-                label: "Date",
-              },
-              {
-                key: "code",
-                label: "Code",
-              },
-              {
-                key:
-                  "medicine",
-                label:
-                  "Medicine",
-              },
-              {
-                key: "type",
-                label: "Type",
-              },
-              {
-                key:
-                  "quantity",
-                label:
-                  "Quantity",
-              },
-              {
-                key: "unit",
-                label: "Unit",
-              },
-              {
-                key:
-                  "reference",
-                label:
-                  "Reference",
-              },
-              {
-                key:
-                  "reason",
-                label:
-                  "Reason",
-              },
-            ],
-            rows,
-            meta: [
-              {
-                label:
-                  "Period",
-                value:
-                  `${formatDate(startDate)} – ${formatDate(endDate)}`,
-              },
-              {
-                label:
-                  "Transaction Filter",
-                value:
-                  stockType ===
-                    "ALL"
-                    ? "All Transactions"
-                    : titleCase(
-                        stockType
-                      ),
-              },
-              {
-                label:
-                  "Transactions",
-                value:
-                  rows.length
-                    .toLocaleString(
-                      "en-PH"
-                    ),
-              },
-            ],
-            notes: [
-              "DISPENSE transactions are included in this report when present in inventory history.",
-            ],
-          };
-        }
 
 
         /* ---------------------------------------------------
@@ -1984,10 +1388,6 @@ function Reports() {
             );
           }
 
-          if (
-            forecastScope ===
-            FORECAST_SCOPE.DISEASE
-          ) {
             const catalogItem =
               diseaseCatalog.find(
                 (item) =>
@@ -2135,190 +1535,6 @@ function Reports() {
               ].filter(Boolean),
             };
 
-          } else {
-
-            const summaryItem =
-              medicineForecastOptions
-                .find(
-                  (item) =>
-                    item
-                      .medicine_code ===
-                    selectedForecastCode
-                );
-
-            const detail =
-              await getMedicineForecast(
-                selectedForecastCode
-              );
-
-            const rows =
-              (
-                detail
-                  ?.forecast_points ||
-                []
-              ).map(
-                (item) => ({
-                  period:
-                    item
-                      .month_start,
-                  forecast_quantity:
-                    formatNumber(
-                      item
-                        .forecast_quantity_dispensed
-                    ),
-                  lower_95:
-                    formatNumber(
-                      item.lower_95
-                    ),
-                  upper_95:
-                    formatNumber(
-                      item.upper_95
-                    ),
-                })
-              );
-
-            const runtime =
-              detail
-                ?.runtime_data ||
-              {};
-
-            const recommendation =
-              detail
-                ?.recommendation ||
-              {};
-
-            const recommendationValue =
-              recommendation
-                .status ===
-                "AVAILABLE"
-                ? `${
-                    recommendation
-                      .recommended_additional_stock ??
-                    "—"
-                  } ${
-                    recommendation
-                      .dispensing_unit ||
-                    ""
-                  }`
-                : "Withheld";
-
-            nextReport = {
-              title:
-                `${
-                  summaryItem
-                    ?.medicine_name ||
-                  selectedForecastCode
-                } Medicine Demand Forecast Report`,
-              subtitle:
-                "Forecast demand and resource-allocation decision support.",
-              columns: [
-                {
-                  key:
-                    "period",
-                  label:
-                    "Forecast Month",
-                },
-                {
-                  key:
-                    "forecast_quantity",
-                  label:
-                    "Forecast Demand",
-                },
-                {
-                  key:
-                    "lower_95",
-                  label:
-                    "Lower 95%",
-                },
-                {
-                  key:
-                    "upper_95",
-                  label:
-                    "Upper 95%",
-                },
-              ],
-              rows,
-              meta: [
-                {
-                  label:
-                    "Medicine",
-                  value:
-                    `${
-                      summaryItem
-                        ?.medicine_code ||
-                      selectedForecastCode
-                    } — ${
-                      summaryItem
-                        ?.medicine_name ||
-                      ""
-                    }`,
-                },
-                {
-                  label:
-                    "Model",
-                  value:
-                    detail
-                      ?.model_family ||
-                    "—",
-                },
-                {
-                  label:
-                    "Data Mode",
-                  value:
-                    runtime
-                      .data_mode ||
-                    "—",
-                },
-                {
-                  label:
-                    "Freshness",
-                  value:
-                    runtime
-                      .freshness_status ||
-                    "—",
-                },
-                {
-                  label:
-                    "6-Month Forecast",
-                  value:
-                    formatNumber(
-                      detail
-                        ?.cumulative_6_month_forecast
-                    ),
-                },
-                {
-                  label:
-                    "Recommended Additional Stock",
-                  value:
-                    recommendationValue,
-                },
-              ],
-              notes: [
-                detail
-                  ?.warning,
-                runtime
-                  .message,
-                recommendation
-                  .status !==
-                  "AVAILABLE"
-                  ? `Resource recommendation withheld${
-                      Array.isArray(
-                        recommendation
-                          .withheld_reasons
-                      ) &&
-                      recommendation
-                        .withheld_reasons
-                        .length
-                        ? `: ${recommendation
-                            .withheld_reasons
-                            .join("; ")}`
-                        : "."
-                    }`
-                  : null,
-                "Forecast values are decision-support outputs; stock recommendations remain subject to authorized health-center review.",
-              ].filter(Boolean),
-            };
-          }
         }
 
 
@@ -2710,7 +1926,6 @@ function Reports() {
       REPORT_TYPE.PATIENTS,
       REPORT_TYPE.CONSULTATIONS,
       REPORT_TYPE.DISEASE,
-      REPORT_TYPE.STOCK,
     ].includes(
       reportType
     );
@@ -2880,93 +2095,15 @@ function Reports() {
           )}
 
 
-          {reportType ===
-            REPORT_TYPE.STOCK && (
-            <ReportField
-              label="Transaction Type"
-            >
-              <select
-                value={
-                  stockType
-                }
-                onChange={
-                  (event) =>
-                    setStockType(
-                      event
-                        .target
-                        .value
-                    )
-                }
-              >
-                {STOCK_TYPES.map(
-                  (item) => (
-                    <option
-                      key={
-                        item.value
-                      }
-                      value={
-                        item.value
-                      }
-                    >
-                      {item.label}
-                    </option>
-                  )
-                )}
-              </select>
-            </ReportField>
-          )}
 
 
           {reportType ===
             REPORT_TYPE.FORECAST && (
             <>
-              <ReportField
-                label="Forecast Scope"
-              >
-                <select
-                  value={
-                    forecastScope
-                  }
-                  onChange={
-                    (event) => {
-                      setForecastScope(
-                        event
-                          .target
-                          .value
-                      );
-
-                      setReport(
-                        null
-                      );
-                    }
-                  }
-                >
-                  <option
-                    value={
-                      FORECAST_SCOPE.DISEASE
-                    }
-                  >
-                    Disease Cases
-                  </option>
-
-                  <option
-                    value={
-                      FORECAST_SCOPE.MEDICINE
-                    }
-                  >
-                    Medicine Demand
-                  </option>
-                </select>
-              </ReportField>
 
 
               <ReportField
-                label={
-                  forecastScope ===
-                    FORECAST_SCOPE.DISEASE
-                    ? "Disease"
-                    : "Medicine"
-                }
+                label="Disease"
               >
                 <select
                   value={
@@ -2990,9 +2127,7 @@ function Reports() {
                       : "Select an available model"}
                   </option>
 
-                  {forecastScope ===
-                    FORECAST_SCOPE.DISEASE
-                    ? diseaseCatalog.map(
+                  {diseaseCatalog.map(
                         (item) => (
                           <option
                             key={
@@ -3029,26 +2164,7 @@ function Reports() {
                           </option>
                         )
                       )
-                    : medicineForecastOptions.map(
-                        (item) => (
-                          <option
-                            key={
-                              item
-                                .medicine_code
-                            }
-                            value={
-                              item
-                                .medicine_code
-                            }
-                          >
-                            {item
-                              .medicine_code}
-                            {" — "}
-                            {item
-                              .medicine_name}
-                          </option>
-                        )
-                      )}
+                  }
                 </select>
               </ReportField>
             </>
@@ -3376,7 +2492,7 @@ function Reports() {
                 ).toLocaleString(
                   "en-PH"
                 )}
-                {"–"}
+                {"â€“"}
                 {Math.min(
                   previewPage *
                     defaultPageSize,
@@ -3412,7 +2528,7 @@ function Reports() {
                     previewPage <= 1
                   }
                 >
-                  ‹ Previous
+                  â€¹ Previous
                 </button>
 
                 <strong>
@@ -3442,7 +2558,7 @@ function Reports() {
                     totalPreviewPages
                   }
                 >
-                  Next ›
+                  Next â€º
                 </button>
               </div>
 

@@ -136,37 +136,29 @@ def test_sensitive_forecast_detail_denied_before_forecast_service(
     assert service_called is False
 
 
-def test_sensitive_forecast_detail_allowed_for_authorized_user(
+def test_authorized_sensitive_user_cannot_forecast_unsupported_hiv(
     monkeypatch,
 ):
-    user = make_user(
-        "FORECAST_VIEW",
-        "SENSITIVE_DISEASE_VIEW",
-    )
-    sensitive_disease = SimpleNamespace(
-        code="HIV",
-        is_sensitive=True,
-    )
-    expected = {"disease_code": "HIV"}
+    user = make_user("FORECAST_VIEW", "SENSITIVE_DISEASE_VIEW")
+    sensitive_disease = SimpleNamespace(code="HIV", is_sensitive=True)
 
     monkeypatch.setattr(
-        forecasts,
-        "get_disease_for_forecast_code",
+        forecasts, "get_disease_for_forecast_code",
         lambda *_args, **_kwargs: sensitive_disease,
     )
     monkeypatch.setattr(
-        forecasts,
-        "get_disease_forecast",
-        lambda *_args, **_kwargs: expected,
+        forecasts, "get_disease_forecast",
+        lambda *_args, **_kwargs: pytest.fail("HIV is outside the target model scope"),
     )
 
-    result = forecasts.get_disease_forecast_detail(
-        disease_code="HIV",
-        db=object(),
-        current_user=user,
-    )
-
-    assert result is expected
+    for development_only in (False, True):
+        with pytest.raises(HTTPException) as exc:
+            forecasts.get_disease_forecast_detail(
+                disease_code="HIV", db=object(), current_user=user,
+                development_only=development_only,
+            )
+        assert exc.value.status_code == 404
+        assert "Unsupported disease code" in exc.value.detail
 
 
 def test_general_forecast_detail_does_not_require_sensitive_permission(
@@ -178,6 +170,7 @@ def test_general_forecast_detail_does_not_require_sensitive_permission(
         is_sensitive=False,
     )
     expected = {"disease_code": "DENGUE"}
+    calls = []
 
     monkeypatch.setattr(
         forecasts,
@@ -187,88 +180,23 @@ def test_general_forecast_detail_does_not_require_sensitive_permission(
     monkeypatch.setattr(
         forecasts,
         "get_disease_forecast",
-        lambda *_args, **_kwargs: expected,
+        lambda *_args, **_kwargs: calls.append(_args) or expected,
     )
+
+    with pytest.raises(HTTPException) as exc:
+        forecasts.get_disease_forecast_detail(
+            disease_code="DENGUE", db=object(), current_user=user,
+        )
+    assert exc.value.status_code == 503
+    assert "Operational forecast unavailable" in exc.value.detail
+    assert calls == []
 
     result = forecasts.get_disease_forecast_detail(
         disease_code="DENGUE",
         db=object(),
         current_user=user,
+        development_only=True,
     )
 
     assert result is expected
-
-
-def test_sensitive_mapping_request_requires_permission(
-    monkeypatch,
-):
-    user = make_user("FORECAST_VIEW")
-    service_called = False
-
-    def fake_mapping(*_args, **_kwargs):
-        nonlocal service_called
-        service_called = True
-        return []
-
-    monkeypatch.setattr(
-        forecasts,
-        "list_disease_medicine_mappings",
-        fake_mapping,
-    )
-
-    with pytest.raises(HTTPException) as exc:
-        forecasts.get_disease_medicine_mapping_rows(
-            include_sensitive=True,
-            db=object(),
-            current_user=user,
-        )
-
-    assert exc.value.status_code == 403
-    assert service_called is False
-
-
-def test_mapping_defaults_to_general_for_unauthorized_user(
-    monkeypatch,
-):
-    user = make_user("FORECAST_VIEW")
-    calls = []
-
-    monkeypatch.setattr(
-        forecasts,
-        "list_disease_medicine_mappings",
-        lambda _db, **kwargs: calls.append(kwargs) or [],
-    )
-
-    result = forecasts.get_disease_medicine_mapping_rows(
-        include_sensitive=None,
-        db=object(),
-        current_user=user,
-    )
-
-    assert result == []
-    assert calls[0]["include_sensitive"] is False
-
-
-def test_mapping_defaults_to_sensitive_capability_for_authorized_user(
-    monkeypatch,
-):
-    user = make_user(
-        "FORECAST_VIEW",
-        "SENSITIVE_DISEASE_VIEW",
-    )
-    calls = []
-
-    monkeypatch.setattr(
-        forecasts,
-        "list_disease_medicine_mappings",
-        lambda _db, **kwargs: calls.append(kwargs) or [],
-    )
-
-    result = forecasts.get_disease_medicine_mapping_rows(
-        include_sensitive=None,
-        db=object(),
-        current_user=user,
-    )
-
-    assert result == []
-    assert calls[0]["include_sensitive"] is True
+    assert len(calls) == 1

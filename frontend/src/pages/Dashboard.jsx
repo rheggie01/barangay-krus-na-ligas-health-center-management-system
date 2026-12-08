@@ -1,3 +1,7 @@
+import LiveWeather from "../components/LiveWeather";
+import OutbreakMonitoring from "../components/OutbreakMonitoring";
+import EnvironmentalAnalytics from "../components/EnvironmentalAnalytics";
+import DemographicAnalytics from "../components/DemographicAnalytics";
 import {
   useEffect,
   useMemo,
@@ -12,11 +16,8 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -34,16 +35,12 @@ import {
 
 import {
   hasPermission,
+  hasPageAccess,
 } from "../utils/permissions";
 
 import "../styles/Dashboard.css";
 
 
-const STOCK_COLORS = [
-  "#3d8a67",
-  "#d7a62a",
-  "#c95a5a",
-];
 
 
 function formatNumber(
@@ -61,7 +58,7 @@ function formatDateTime(
   value
 ) {
   if (!value) {
-    return "—";
+    return "â€”";
   }
 
   const date =
@@ -72,7 +69,7 @@ function formatDateTime(
       date.getTime()
     )
   ) {
-    return "—";
+    return "â€”";
   }
 
   return date.toLocaleString(
@@ -92,7 +89,7 @@ function formatShortDateTime(
   value
 ) {
   if (!value) {
-    return "—";
+    return "â€”";
   }
 
   const date =
@@ -103,7 +100,7 @@ function formatShortDateTime(
       date.getTime()
     )
   ) {
-    return "—";
+    return "â€”";
   }
 
   return date.toLocaleString(
@@ -123,7 +120,7 @@ function shortenLabel(
   maxLength = 18
 ) {
   if (!value) {
-    return "—";
+    return "â€”";
   }
 
   if (
@@ -137,7 +134,7 @@ function shortenLabel(
     value.slice(
       0,
       maxLength - 1
-    ) + "…"
+    ) + "â€¦"
   );
 }
 
@@ -186,11 +183,6 @@ function Dashboard() {
   const permissions =
     user?.permissions || [];
 
-  const canViewInventory =
-    hasPermission(
-      permissions,
-      "INVENTORY_VIEW"
-    );
 
   const canViewSurveillance =
     hasPermission(
@@ -198,7 +190,13 @@ function Dashboard() {
       "SURVEILLANCE_VIEW"
     );
 
+  const canViewForecasts = hasPageAccess(
+    user?.roles || [],
+    "forecasts"
+  );
+
   const canValidateDiseaseCases =
+    (user?.roles || []).includes("DOCTOR") &&
     hasPermission(
       permissions,
       "DISEASE_CASE_VALIDATE"
@@ -295,64 +293,6 @@ function Dashboard() {
         const actions = [];
 
 
-        if (
-          canViewInventory &&
-          Number(
-            dashboard
-              .out_of_stock_medicines ||
-              0
-          ) > 0
-        ) {
-          actions.push(
-            {
-              severity:
-                "critical",
-              label:
-                "Critical",
-              title:
-                "Medicine replenishment requires attention",
-              message:
-                `${formatNumber(
-                  dashboard
-                    .out_of_stock_medicines
-                )} active medicine(s) are currently out of stock. Review and prioritize replenishment.`,
-              to:
-                "/inventory",
-              action:
-                "Review Inventory",
-            }
-          );
-        }
-
-
-        if (
-          canViewInventory &&
-          Number(
-            dashboard
-              .low_stock_medicines ||
-              0
-          ) > 0
-        ) {
-          actions.push(
-            {
-              severity:
-                "warning",
-              label:
-                "Warning",
-              title:
-                "Low-stock medicines need planning",
-              message:
-                `${formatNumber(
-                  dashboard
-                    .low_stock_medicines
-                )} active medicine(s) are at or below their reorder level. Prepare a restocking plan.`,
-              to:
-                "/inventory",
-              action:
-                "View Stock Risk",
-            }
-          );
-        }
 
 
         if (
@@ -449,7 +389,6 @@ function Dashboard() {
       [
         dashboard,
         analytics,
-        canViewInventory,
         canViewSurveillance,
         canValidateDiseaseCases,
       ]
@@ -509,106 +448,6 @@ function Dashboard() {
     );
 
 
-  const medicinesAtRisk =
-    Number(
-      dashboard
-        .low_stock_medicines ||
-        0
-    ) +
-    Number(
-      dashboard
-        .out_of_stock_medicines ||
-        0
-    );
-
-
-  const inStockMedicines =
-    Math.max(
-      Number(
-        dashboard
-          .active_medicines ||
-          0
-      ) -
-      medicinesAtRisk,
-      0
-    );
-
-
-  const stockChartData = [
-    {
-      name: "In Stock",
-      value:
-        inStockMedicines,
-    },
-    {
-      name: "Low Stock",
-      value:
-        Number(
-          dashboard
-            .low_stock_medicines ||
-            0
-        ),
-    },
-    {
-      name:
-        "Out of Stock",
-      value:
-        Number(
-          dashboard
-            .out_of_stock_medicines ||
-            0
-        ),
-    },
-  ];
-
-
-  const priorityMedicines =
-    [
-      ...(
-        dashboard
-          .low_stock_list ||
-        []
-      ),
-    ]
-      .sort(
-        (a, b) => {
-
-          const priority = {
-            "OUT OF STOCK": 0,
-            "LOW STOCK": 1,
-          };
-
-          const statusDiff =
-            (
-              priority[
-                a.status
-              ] ?? 9
-            ) -
-            (
-              priority[
-                b.status
-              ] ?? 9
-            );
-
-          if (
-            statusDiff !== 0
-          ) {
-            return statusDiff;
-          }
-
-          return String(
-            a.name || ""
-          ).localeCompare(
-            String(
-              b.name || ""
-            )
-          );
-        }
-      )
-      .slice(
-        0,
-        5
-      );
 
 
   const consultationTrend =
@@ -688,30 +527,6 @@ function Dashboard() {
   }
 
 
-  if (
-    canViewInventory
-  ) {
-    summaryCards.push(
-      {
-        label:
-          "Medicines at Risk",
-        value:
-          medicinesAtRisk,
-        note:
-          `${formatNumber(
-            dashboard
-              .out_of_stock_medicines
-          )} out · ${formatNumber(
-            dashboard
-              .low_stock_medicines
-          )} low`,
-        tone:
-          medicinesAtRisk > 0
-            ? "warning"
-            : "flat",
-      }
-    );
-  }
 
 
   if (
@@ -751,7 +566,7 @@ function Dashboard() {
 
         <div>
           <span className="dashboard-eyebrow">
-            Health Center Overview
+            HealthPredict+ | Health Center Overview
           </span>
 
           <h1>
@@ -759,9 +574,9 @@ function Dashboard() {
           </h1>
 
           <p>
-            Operational monitoring,
-            weekly trends, and
-            rule-based decision support.
+            Community health monitoring,
+            demographic disease analytics,
+            and operational decision support.
           </p>
         </div>
 
@@ -831,6 +646,54 @@ function Dashboard() {
 
       </section>
 
+
+
+      {/* INDEPENDENT CURRENT WEATHER */}
+
+      {canViewSurveillance && (
+        <LiveWeather
+          compact={canViewForecasts}
+          showForecastLink={canViewForecasts}
+        />
+      )}
+
+      {/* DEMOGRAPHIC DISEASE ANALYTICS */}
+
+      {canViewSurveillance && (
+        <div className="dashboard-demographic-section">
+
+          <DemographicAnalytics
+            refreshKey={
+              refreshedAt?.getTime() || 0
+            }
+          />
+
+        </div>
+      )}
+
+
+
+      {canViewSurveillance && !canViewForecasts && (
+
+        <EnvironmentalAnalytics
+          refreshKey={
+            refreshedAt?.getTime() || 0
+          }
+        />
+
+      )}
+
+
+
+      {canViewSurveillance && !canViewForecasts && (
+
+        <OutbreakMonitoring
+          refreshKey={
+            refreshedAt?.getTime() || 0
+          }
+        />
+
+      )}
 
       {/* =================================================
           PRIMARY CHARTS
@@ -1097,10 +960,10 @@ function Dashboard() {
 
 
       {/* =================================================
-          DECISION SUPPORT + STOCK
+          DECISION SUPPORT
       ================================================= */}
 
-      <div className="dashboard-support-grid">
+      <div className="dashboard-support-grid" style={{ gridTemplateColumns: "1fr" }}>
 
 
         {/* DECISION SUPPORT */}
@@ -1187,149 +1050,6 @@ function Dashboard() {
         </section>
 
 
-        {/* MEDICINE STOCK STATUS */}
-
-        {canViewInventory && (
-          <section className="dashboard-panel dashboard-stock-panel">
-
-            <div className="dashboard-panel-header">
-
-              <div>
-                <h2>
-                  Medicine Stock Status
-                </h2>
-
-                <p>
-                  Current active
-                  medicine stock health.
-                </p>
-              </div>
-
-              <Link
-                to="/inventory"
-                className="dashboard-link"
-              >
-                View Inventory
-              </Link>
-
-            </div>
-
-
-            <div className="dashboard-stock-chart-wrap">
-
-              <div className="dashboard-stock-chart">
-
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                >
-                  <PieChart>
-                    <Pie
-                      data={
-                        stockChartData
-                      }
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={58}
-                      outerRadius={82}
-                      paddingAngle={2}
-                    >
-                      {stockChartData.map(
-                        (
-                          item,
-                          index
-                        ) => (
-                          <Cell
-                            key={
-                              item.name
-                            }
-                            fill={
-                              STOCK_COLORS[
-                                index
-                              ]
-                            }
-                          />
-                        )
-                      )}
-                    </Pie>
-
-                    <Tooltip
-                      formatter={
-                        (
-                          value,
-                          name
-                        ) => [
-                          formatNumber(
-                            value
-                          ),
-                          name,
-                        ]
-                      }
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-
-
-                <div className="dashboard-stock-center">
-                  <strong>
-                    {formatNumber(
-                      dashboard
-                        .active_medicines
-                    )}
-                  </strong>
-
-                  <span>
-                    Active
-                  </span>
-                </div>
-
-              </div>
-
-
-              <div className="dashboard-stock-legend">
-
-                {stockChartData.map(
-                  (
-                    item,
-                    index
-                  ) => (
-
-                    <div
-                      className="dashboard-stock-legend-row"
-                      key={
-                        item.name
-                      }
-                    >
-                      <span
-                        className="dashboard-stock-dot"
-                        style={{
-                          background:
-                            STOCK_COLORS[
-                              index
-                            ],
-                        }}
-                      />
-
-                      <span>
-                        {item.name}
-                      </span>
-
-                      <strong>
-                        {formatNumber(
-                          item.value
-                        )}
-                      </strong>
-                    </div>
-
-                  )
-                )}
-
-              </div>
-
-            </div>
-
-          </section>
-        )}
 
       </div>
 
@@ -1338,93 +1058,9 @@ function Dashboard() {
           COMPACT OPERATIONAL LISTS
       ================================================= */}
 
-      <div className="dashboard-list-grid">
+      <div className="dashboard-list-grid" style={{ gridTemplateColumns: "1fr" }}>
 
 
-        {/* PRIORITY MEDICINES */}
-
-        {canViewInventory && (
-          <section className="dashboard-panel">
-
-            <div className="dashboard-panel-header">
-
-              <div>
-                <h2>
-                  Priority Medicines
-                </h2>
-
-                <p>
-                  Top stock items
-                  needing attention.
-                </p>
-              </div>
-
-              <Link
-                to="/inventory"
-                className="dashboard-link"
-              >
-                View All
-              </Link>
-
-            </div>
-
-
-            {priorityMedicines.length ===
-              0 ? (
-
-              <div className="dashboard-empty-card">
-                No low-stock or
-                out-of-stock medicines.
-              </div>
-
-            ) : (
-
-              <div className="dashboard-compact-list">
-
-                {priorityMedicines.map(
-                  (medicine) => (
-
-                    <div
-                      className="dashboard-compact-row"
-                      key={
-                        medicine
-                          .medicine_id
-                      }
-                    >
-                      <div>
-                        <strong>
-                          {medicine.name}
-                        </strong>
-
-                        <span>
-                          {medicine.code}
-                          {" · "}
-                          {medicine
-                            .stock_display}
-                        </span>
-                      </div>
-
-                      <span
-                        className={
-                          medicine.status ===
-                          "OUT OF STOCK"
-                            ? "status-badge status-out"
-                            : "status-badge status-low"
-                        }
-                      >
-                        {medicine.status}
-                      </span>
-                    </div>
-
-                  )
-                )}
-
-              </div>
-
-            )}
-
-          </section>
-        )}
 
 
         {/* RECENT CONSULTATIONS */}

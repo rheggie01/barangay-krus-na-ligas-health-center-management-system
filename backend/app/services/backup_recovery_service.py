@@ -7,14 +7,12 @@ from pathlib import Path
 import re
 import subprocess
 from typing import Any
+from dotenv import dotenv_values
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-BACKUP_ROOT = PROJECT_ROOT / "database_backups"
-STATUS_DIR = BACKUP_ROOT / "Status"
-BACKUP_STATUS_FILE = STATUS_DIR / "backup-status.json"
-RESTORE_STATUS_FILE = STATUS_DIR / "restore-test-status.json"
+
 
 BACKUP_SCRIPT = (
     PROJECT_ROOT
@@ -65,18 +63,92 @@ def _load_json(
         return None
 
 
+def _test_mode() -> bool:
+    return os.environ.get(
+        "HEALTHPREDICT_BACKUP_TEST_MODE"
+    ) == "1"
+
+
 def _settings() -> dict[str, Any]:
-    return (
+    settings = (
         _load_json(LOCAL_SETTINGS_FILE)
         or _load_json(EXAMPLE_SETTINGS_FILE)
-        or {}
     )
+
+    if not settings:
+        raise RuntimeError("Backup settings are missing.")
+
+    defaults = dotenv_values(
+        PROJECT_ROOT / "backend" / ".env",
+        interpolate=False,
+    )
+
+    default_db = defaults.get("DATABASE_NAME")
+    runtime_db = os.environ.get("DATABASE_NAME")
+
+    if _test_mode() or runtime_db is not None:
+        if not default_db or not runtime_db:
+            raise RuntimeError(
+                "Database configuration is incomplete."
+            )
+
+        if _test_mode():
+            if runtime_db.casefold() == default_db.casefold():
+                raise RuntimeError(
+                    "Test mode cannot target the default database."
+                )
+
+            if not re.fullmatch(r"[A-Za-z0-9_]+", runtime_db):
+                raise RuntimeError("Invalid test database name.")
+
+        elif runtime_db != default_db:
+            raise RuntimeError(
+                "Non-default database requires backup test mode."
+            )
+
+    configured_root = settings.get("BackupRoot")
+
+    if not isinstance(configured_root, str) or not configured_root.strip():
+        raise RuntimeError("Backup root is not configured.")
+
+    root = Path(configured_root)
+
+    if not root.is_absolute():
+        root = PROJECT_ROOT / root
+
+    if _test_mode():
+        root = root / "Testing" / runtime_db
+
+        settings["Cloud"] = {
+            **settings.get("Cloud", {}),
+            "Enabled": False,
+        }
+
+    settings["BackupRoot"] = str(root)
+
+    return settings
+
+
+def _backup_root() -> Path:
+    return Path(_settings()["BackupRoot"])
+
+
+def _status_dir() -> Path:
+    return _backup_root() / "Status"
+
+
+def _backup_status_file() -> Path:
+    return _status_dir() / "backup-status.json"
+
+
+def _restore_status_file() -> Path:
+    return _status_dir() / "restore-test-status.json"
 
 
 def _count_backup_files(
     folder_name: str,
 ) -> int:
-    folder = BACKUP_ROOT / folder_name
+    folder = _backup_root() / folder_name
 
     if not folder.exists():
         return 0
@@ -161,7 +233,7 @@ def _parse_task_result(
 
 
 def _scheduled_task_info() -> dict[str, Any]:
-    if os.name != "nt":
+    if os.name != "nt" or _test_mode():
         return {
             "installed": False,
             "next_run_time": None,
@@ -222,7 +294,7 @@ def _scheduled_task_info() -> dict[str, Any]:
 
         backup_status = (
             _load_json(
-                BACKUP_STATUS_FILE
+                _backup_status_file()
             )
             or {}
         )
@@ -281,13 +353,13 @@ def get_backup_recovery_status(
     settings = _settings()
     backup_status = (
         _load_json(
-            BACKUP_STATUS_FILE
+            _backup_status_file()
         )
         or {}
     )
     restore_status = (
         _load_json(
-            RESTORE_STATUS_FILE
+            _restore_status_file()
         )
         or {}
     )
@@ -497,7 +569,7 @@ def run_backup_now() -> dict[str, Any]:
 
 
 def run_restore_test() -> dict[str, Any]:
-    STATUS_DIR.mkdir(
+    _status_dir().mkdir(
         parents=True,
         exist_ok=True,
     )
@@ -536,7 +608,7 @@ def run_restore_test() -> dict[str, Any]:
         "message": message,
     }
 
-    RESTORE_STATUS_FILE.write_text(
+    _restore_status_file().write_text(
         json.dumps(
             payload,
             indent=2,

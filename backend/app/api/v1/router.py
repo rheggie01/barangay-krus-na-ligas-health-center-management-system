@@ -29,20 +29,11 @@ from app.api.v1.endpoints.disease_cases import (
 from app.api.v1.endpoints.diseases import (
     router as diseases_router,
 )
-from app.api.v1.endpoints.dispensing import (
-    router as dispensing_router,
-)
 from app.api.v1.endpoints.forecasts import (
     router as forecasts_router,
 )
 from app.api.v1.endpoints.health import (
     router as health_router,
-)
-from app.api.v1.endpoints.inventory import (
-    router as inventory_router,
-)
-from app.api.v1.endpoints.medicines import (
-    router as medicines_router,
 )
 from app.api.v1.endpoints.patient_history import (
     router as patient_history_router,
@@ -155,23 +146,6 @@ api_router.include_router(
     surveillance_router,
     prefix="/surveillance",
     tags=["Disease Surveillance"],
-)
-
-api_router.include_router(
-    medicines_router,
-    prefix="/medicines",
-    tags=["Medicine Inventory"],
-)
-
-api_router.include_router(
-    inventory_router,
-    prefix="/inventory",
-    tags=["Inventory Transactions"],
-)
-
-api_router.include_router(
-    dispensing_router,
-    tags=["Medicine Dispensing"],
 )
 
 api_router.include_router(reports_router)

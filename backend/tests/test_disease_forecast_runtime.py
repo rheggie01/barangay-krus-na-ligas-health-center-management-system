@@ -29,14 +29,14 @@ def disease_report():
 
 def runtime_metadata():
     return {
-        "data_mode": "BASELINE_PLUS_LIVE_DATABASE",
+        "data_mode": "BASELINE_PLUS_UNVERIFIED_RECORDS",
         "baseline_end": "2025-12-29",
         "system_coverage_start": "2026-01-05",
         "latest_completed_period": "2026-08-31",
-        "latest_live_covered_period": "2026-08-31",
-        "live_periods_used": 35,
-        "missing_bridge_periods": 0,
-        "freshness_status": "LIVE_CURRENT",
+        "latest_live_covered_period": None,
+        "live_periods_used": 2,
+        "missing_bridge_periods": 33,
+        "freshness_status": "COVERAGE_UNVERIFIED",
         "automatic_refresh": True,
     }
 
@@ -56,6 +56,7 @@ def patch_disease_forecast(monkeypatch, mean=None):
         ),
         dtype=float,
     )
+    series = series.reindex(pd.date_range("2025-12-29", "2026-08-31", freq="W-MON"))
     captures = {}
 
     monkeypatch.setattr(forecast_service, "_load_disease_baseline", lambda: baseline)
@@ -125,8 +126,10 @@ def test_disease_forecast_preserves_baseline_live_and_missing_source_labels(monk
     by_week = {item["week_start"]: item for item in result["historical_points"]}
 
     assert by_week["2025-12-29"]["source"] == "DEVELOPMENT_BASELINE"
-    assert by_week["2026-01-05"]["source"] == "LIVE_DATABASE"
+    assert by_week["2026-01-05"]["source"] == "LIVE_DATABASE_UNVERIFIED"
     assert by_week["2026-01-12"]["source"] == "MISSING_NOT_ZERO"
+    assert by_week["2026-01-12"]["case_count"] is None
+    assert by_week["2026-01-05"]["case_count"] == 5.0
 
 
 def test_disease_forecast_carries_runtime_freshness_and_decision_support_warning(
@@ -136,11 +139,17 @@ def test_disease_forecast_carries_runtime_freshness_and_decision_support_warning
 
     result = forecast_service.get_disease_forecast(object(), "DENGUE")
 
-    assert result["runtime_data"]["freshness_status"] == "LIVE_CURRENT"
+    assert result["runtime_data"]["freshness_status"] == "COVERAGE_UNVERIFIED"
+    assert result["runtime_data"]["reporting_completeness_verified"] is False
+    assert result["runtime_data"]["operational_forecast_available"] is False
+    assert result["runtime_data"]["latest_live_covered_period"] is None
+    assert result["runtime_data"]["live_periods_used"] == 2
+    assert result["runtime_data"]["missing_bridge_periods"] == 33
+    assert "Development only" in result["runtime_data"]["message"]
     assert result["runtime_data"]["automatic_refresh"] is True
     assert result["development_status"] == "DYNAMIC_RUNTIME_DEVELOPMENT_FORECAST"
     assert "decision support" in result["warning"].lower()
-    assert "synthetic" in result["warning"].lower()
+    assert "simulated data" in result["warning"].lower()
 
 
 def test_unsupported_disease_code_is_rejected_before_forecast_execution():
@@ -168,7 +177,7 @@ def test_forecast_interval_helper_clips_negative_mean_and_lower_bound():
     assert upper.tolist() == [2.0, 8.0]
 
 
-def test_disease_endpoint_translates_unsupported_forecast_to_404(monkeypatch):
+def test_disease_endpoint_rejects_unsupported_code_before_fitting(monkeypatch):
     monkeypatch.setattr(
         forecast_endpoints,
         "get_disease_for_forecast_code",
@@ -177,7 +186,7 @@ def test_disease_endpoint_translates_unsupported_forecast_to_404(monkeypatch):
     monkeypatch.setattr(
         forecast_endpoints,
         "get_disease_forecast",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("unsupported")),
+        lambda *_args, **_kwargs: pytest.fail("Unsupported code must not reach model fitting"),
     )
 
     with pytest.raises(HTTPException) as exc:
@@ -185,6 +194,7 @@ def test_disease_endpoint_translates_unsupported_forecast_to_404(monkeypatch):
             disease_code="NO_MODEL",
             db=object(),
             current_user=SimpleNamespace(roles=[]),
+            development_only=True,
         )
 
     assert exc.value.status_code == 404
@@ -207,6 +217,8 @@ def test_disease_endpoint_translates_missing_model_artifact_to_503(monkeypatch):
             disease_code="DENGUE",
             db=object(),
             current_user=SimpleNamespace(roles=[]),
+            development_only=True,
         )
 
     assert exc.value.status_code == 503
+    assert exc.value.detail == "missing"

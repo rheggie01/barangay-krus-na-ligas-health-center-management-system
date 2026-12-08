@@ -19,6 +19,7 @@ from app.schemas.patient import (
     PatientUpdate,
 )
 from app.services.patient_service import (
+    DuplicatePatientError,
     create_patient,
     get_paginated_patients,
     get_patient_by_id,
@@ -136,6 +137,7 @@ def list_paginated_patients(
 )
 def register_patient(
     data: PatientCreate,
+    reviewed_distinct_patient: bool = Query(default=False),
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_permission(
@@ -143,11 +145,17 @@ def register_patient(
         )
     ),
 ):
-    return create_patient(
-        db,
-        data,
-        registered_by=current_user.id,
-    )
+    try:
+        return create_patient(
+            db, data, registered_by=current_user.id,
+            reviewed_distinct_patient=reviewed_distinct_patient,
+        )
+    except DuplicatePatientError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "PATIENT_DUPLICATE_REVIEW" if exc.review_allowed else "PATIENT_DUPLICATE_BLOCKED",
+                    "message": str(exc)},
+        ) from exc
 
 
 # =========================================================

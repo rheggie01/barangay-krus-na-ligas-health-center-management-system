@@ -21,9 +21,7 @@ from app.ml.config import (
     VALIDATED_DIR,
 )
 from app.ml.services.runtime_forecast_data import (
-    actual_next_month_start,
     build_dynamic_disease_series,
-    build_dynamic_medicine_series,
     current_week_start,
 )
 
@@ -51,15 +49,7 @@ DISEASE_EVALUATION_REPORT_PATH = (
     / "disease_forecast_test_evaluation.json"
 )
 
-MEDICINE_TIMESERIES_PATH = (
-    VALIDATED_DIR
-    / "medicine_consumption_2021_2025.csv"
-)
 
-MEDICINE_EVALUATION_REPORT_PATH = (
-    REPORTS_DIR
-    / "medicine_forecast_test_evaluation.json"
-)
 
 
 DISEASE_DISPLAY_NAMES = {
@@ -77,10 +67,6 @@ DISEASE_DISPLAY_NAMES = {
 }
 
 
-RECOMMENDATION_FORMULA = (
-    "max(0, Forecast Demand + Safety Stock "
-    "- Usable Current Stock)"
-)
 
 
 # =========================================================
@@ -93,8 +79,6 @@ def _require_files() -> None:
         for path in [
             DISEASE_TIMESERIES_PATH,
             DISEASE_EVALUATION_REPORT_PATH,
-            MEDICINE_TIMESERIES_PATH,
-            MEDICINE_EVALUATION_REPORT_PATH,
         ]
         if not path.exists()
     ]
@@ -134,29 +118,8 @@ def _load_disease_report() -> dict:
         )
 
 
-@lru_cache(maxsize=1)
-def _load_medicine_baseline() -> pd.DataFrame:
-    _require_files()
-
-    return pd.read_csv(
-        MEDICINE_TIMESERIES_PATH,
-        parse_dates=[
-            "month_start"
-        ],
-    )
 
 
-@lru_cache(maxsize=1)
-def _load_medicine_report() -> dict:
-    _require_files()
-
-    with MEDICINE_EVALUATION_REPORT_PATH.open(
-        "r",
-        encoding="utf-8",
-    ) as file:
-        return json.load(
-            file
-        )
 
 
 # =========================================================
@@ -326,44 +289,19 @@ def _runtime_message(
         "freshness_status"
     ]
 
-    if status == "LIVE_CURRENT":
+    if status == "COVERAGE_UNVERIFIED":
         return (
-            "The runtime series includes stored "
-            f"database data through the latest completed "
-            f"{period_label}. Forecast parameters are "
-            "refit automatically whenever this forecast "
-            "is requested."
-        )
-
-    if status == "NO_COMPLETED_LIVE_DATA":
-        return (
-            "The system has started collecting records, "
-            f"but no completed {period_label} is available "
-            "yet. The runtime forecast remains date-aligned "
-            "but currently relies mainly on the development "
-            "baseline until a completed live period exists."
-        )
-
-    if status == "NO_SAFE_INVENTORY_MATCH":
-        return (
-            "The forecast is date-aligned, but no exact "
-            "safe active inventory formulation is mapped. "
-            "Database medicine demand cannot yet be appended "
-            "to this baseline medicine series."
-        )
-
-    if status == "NO_SYSTEM_ACTIVITY":
-        return (
-            "No qualifying live database coverage has "
-            "started yet. The model is propagated from the "
-            "development baseline to the current forecast "
-            "date without treating missing periods as zero."
+            "Development only: simulated-data baseline and recorded "
+            "validated case counts are combined for technical testing. "
+            "Reporting coverage is unverified; absent weeks remain "
+            "missing, not zero."
         )
 
     return (
-        "The forecast uses the development baseline plus "
-        "any qualifying stored database observations that "
-        "are currently available."
+        "Development only: the model uses a simulated-data baseline "
+        "and may contain missing periods. Neither the first "
+        "consultation nor a validated case establishes complete "
+        f"{period_label} reporting. No operational forecast is available."
     )
 
 
@@ -378,6 +316,8 @@ def _runtime_status(
 
     return {
         **metadata,
+        "reporting_completeness_verified": False,
+        "operational_forecast_available": False,
 
         "forecast_generated_at":
             generated_at,
@@ -588,7 +528,7 @@ def get_disease_forecast(
                         if timestamp
                         <= baseline_end
                         else (
-                            "LIVE_DATABASE"
+                            "LIVE_DATABASE_UNVERIFIED"
                             if pd.notna(
                                 value
                             )
@@ -708,596 +648,15 @@ def get_disease_forecast(
 
         "warning":
             (
-                "Disease forecasting is decision support "
-                "only. Development baseline data remains "
-                "synthetic; newly stored VALIDATED disease "
-                "cases are automatically incorporated by "
-                "completed week when available."
+                "Development forecast based on simulated data for decision support only. "
+                "Recorded validated cases do not establish complete "
+                "weekly reporting. Unverified missing weeks are not "
+                "zero-filled. These predictions are not operational "
+                "health-center forecasts."
             ),
     }
 
 
 # =========================================================
-# MEDICINE FORECASTS
+# END OF DISEASE FORECASTS
 # =========================================================
-
-def list_medicine_forecasts(
-    db: Session,
-) -> list[dict]:
-    report = (
-        _load_medicine_report()
-    )
-
-    baseline = (
-        _load_medicine_baseline()
-    )
-
-    rows = []
-
-    for medicine_code in sorted(
-        report[
-            "medicines"
-        ].keys()
-    ):
-        medicine_report = (
-            report[
-                "medicines"
-            ][medicine_code]
-        )
-
-        medicine_name = (
-            medicine_report[
-                "medicine_name"
-            ]
-        )
-
-        metrics = (
-            medicine_report[
-                "test_metrics"
-            ]
-        )
-
-        (
-            _series,
-            _metadata,
-            inventory,
-        ) = build_dynamic_medicine_series(
-            db,
-            baseline_frame=baseline,
-            baseline_code=medicine_code,
-            baseline_name=medicine_name,
-        )
-
-        rows.append(
-            {
-                "medicine_code":
-                    medicine_code,
-
-                "medicine_name":
-                    medicine_name,
-
-                "model_family":
-                    medicine_report[
-                        "selected_model_family"
-                    ],
-
-                "rmse":
-                    float(
-                        metrics["rmse"]
-                    ),
-
-                "mae":
-                    float(
-                        metrics["mae"]
-                    ),
-
-                "mape_nonzero_pct":
-                    (
-                        float(
-                            metrics[
-                                "mape_nonzero_pct"
-                            ]
-                        )
-                        if metrics[
-                            "mape_nonzero_pct"
-                        ]
-                        is not None
-                        else None
-                    ),
-
-                "inventory_match_status":
-                    inventory[
-                        "match_status"
-                    ],
-            }
-        )
-
-    return rows
-
-
-def get_medicine_forecast(
-    db: Session,
-    medicine_code: str,
-) -> dict:
-    normalized = (
-        medicine_code
-        .strip()
-        .upper()
-    )
-
-    report = (
-        _load_medicine_report()
-    )
-
-    if normalized not in report[
-        "medicines"
-    ]:
-        raise ValueError(
-            "Unsupported medicine forecast code."
-        )
-
-    medicine_report = (
-        report[
-            "medicines"
-        ][normalized]
-    )
-
-    medicine_name = (
-        medicine_report[
-            "medicine_name"
-        ]
-    )
-
-    metrics = (
-        medicine_report[
-            "test_metrics"
-        ]
-    )
-
-    baseline = (
-        _load_medicine_baseline()
-    )
-
-    (
-        runtime_series,
-        metadata,
-        inventory,
-    ) = build_dynamic_medicine_series(
-        db,
-        baseline_frame=baseline,
-        baseline_code=normalized,
-        baseline_name=medicine_name,
-    )
-
-    fitted = _fit_selected_model(
-        runtime_series,
-        model_family=(
-            medicine_report[
-                "selected_model_family"
-            ]
-        ),
-        order=(
-            medicine_report[
-                "order"
-            ]
-        ),
-        seasonal_order=(
-            medicine_report[
-                "seasonal_order"
-            ]
-        ),
-    )
-
-    target_start = (
-        actual_next_month_start()
-    )
-
-    last_series_month = (
-        runtime_series.index[-1]
-        .date()
-    )
-
-    immediate_next_month = (
-        pd.Timestamp(
-            last_series_month
-        )
-        + pd.offsets.MonthBegin(
-            1
-        )
-    ).date()
-
-    month_gap = (
-        (
-            target_start.year
-            - immediate_next_month.year
-        )
-        * 12
-        + (
-            target_start.month
-            - immediate_next_month.month
-        )
-    )
-
-    if month_gap < 0:
-        month_gap = 0
-
-    visible_horizon = 6
-
-    total_steps = (
-        month_gap
-        + visible_horizon
-    )
-
-    (
-        all_mean,
-        all_lower,
-        all_upper,
-    ) = _forecast_with_interval(
-        fitted,
-        steps=total_steps,
-    )
-
-    mean = all_mean[
-        month_gap:
-        month_gap
-        + visible_horizon
-    ]
-
-    lower = all_lower[
-        month_gap:
-        month_gap
-        + visible_horizon
-    ]
-
-    upper = all_upper[
-        month_gap:
-        month_gap
-        + visible_horizon
-    ]
-
-    forecast_dates = pd.date_range(
-        start=target_start,
-        periods=visible_horizon,
-        freq="MS",
-    )
-
-    baseline_end = pd.Timestamp(
-        metadata[
-            "baseline_end"
-        ]
-    )
-
-    historical_tail = (
-        runtime_series
-        .tail(
-            24
-        )
-    )
-
-    historical_points = []
-
-    for (
-        timestamp,
-        value,
-    ) in historical_tail.items():
-        historical_points.append(
-            {
-                "month_start":
-                    timestamp
-                    .date()
-                    .isoformat(),
-
-                "quantity_dispensed":
-                    (
-                        float(
-                            value
-                        )
-                        if pd.notna(
-                            value
-                        )
-                        else None
-                    ),
-
-                "source":
-                    (
-                        "DEVELOPMENT_BASELINE"
-                        if timestamp
-                        <= baseline_end
-                        else (
-                            "LIVE_DATABASE"
-                            if pd.notna(
-                                value
-                            )
-                            else "MISSING_NOT_ZERO"
-                        )
-                    ),
-            }
-        )
-
-    forecast_points = [
-        {
-            "month_start":
-                forecast_date
-                .date()
-                .isoformat(),
-
-            "forecast_quantity_dispensed":
-                round(
-                    float(
-                        mean[index]
-                    ),
-                    3,
-                ),
-
-            "lower_95":
-                round(
-                    float(
-                        lower[index]
-                    ),
-                    3,
-                ),
-
-            "upper_95":
-                round(
-                    float(
-                        upper[index]
-                    ),
-                    3,
-                ),
-        }
-        for index, forecast_date
-        in enumerate(
-            forecast_dates
-        )
-    ]
-
-    first_forecast_quantity = float(
-        forecast_points[0][
-            "forecast_quantity_dispensed"
-        ]
-    )
-
-    withheld_reasons = []
-
-    if not inventory[
-        "matched"
-    ]:
-        withheld_reasons.append(
-            inventory[
-                "message"
-            ]
-        )
-
-    if metadata[
-        "freshness_status"
-    ] != "LIVE_CURRENT":
-        withheld_reasons.append(
-            _runtime_message(
-                metadata,
-                period_label="month",
-            )
-        )
-
-    if metadata[
-        "package_conversion_warning"
-    ]:
-        withheld_reasons.append(
-            (
-                "At least one PACKAGE dispensing record "
-                "could not be converted to dispensing "
-                "units because units_per_package is not "
-                "configured."
-            )
-        )
-
-    if withheld_reasons:
-        recommendation = {
-            "status":
-                "WITHHELD",
-
-            "formula":
-                RECOMMENDATION_FORMULA,
-
-            "forecast_month":
-                forecast_points[0][
-                    "month_start"
-                ],
-
-            "forecast_quantity":
-                first_forecast_quantity,
-
-            "current_usable_stock":
-                inventory[
-                    "usable_current_stock"
-                ],
-
-            "safety_stock":
-                inventory[
-                    "reorder_level"
-                ],
-
-            "recommended_additional_stock":
-                None,
-
-            "dispensing_unit":
-                inventory[
-                    "dispensing_unit"
-                ],
-
-            "withheld_reasons":
-                withheld_reasons,
-
-            "note":
-                (
-                    "The next-month forecast is still "
-                    "displayed. The stock recommendation "
-                    "remains withheld until live monthly "
-                    "database coverage and safe medicine "
-                    "identity/conversion requirements are met."
-                ),
-        }
-
-    else:
-        current_stock = int(
-            inventory[
-                "usable_current_stock"
-            ]
-            or 0
-        )
-
-        safety_stock = int(
-            inventory[
-                "reorder_level"
-            ]
-            or 0
-        )
-
-        recommended = int(
-            math.ceil(
-                max(
-                    0.0,
-                    first_forecast_quantity
-                    + safety_stock
-                    - current_stock,
-                )
-            )
-        )
-
-        recommendation = {
-            "status":
-                "AVAILABLE",
-
-            "formula":
-                RECOMMENDATION_FORMULA,
-
-            "forecast_month":
-                forecast_points[0][
-                    "month_start"
-                ],
-
-            "forecast_quantity":
-                first_forecast_quantity,
-
-            "current_usable_stock":
-                current_stock,
-
-            "safety_stock":
-                safety_stock,
-
-            "recommended_additional_stock":
-                recommended,
-
-            "dispensing_unit":
-                inventory[
-                    "dispensing_unit"
-                ],
-
-            "withheld_reasons":
-                [],
-
-            "note":
-                (
-                    "Advisory only. The selected runtime "
-                    "forecast is aligned to the actual next "
-                    "calendar month and uses completed live "
-                    "database dispensing coverage. No stock "
-                    "transaction or purchase order is created."
-                ),
-        }
-
-    runtime_data = (
-        _runtime_status(
-            metadata,
-            period_label="month",
-        )
-    )
-
-    return {
-        "medicine_code":
-            normalized,
-
-        "medicine_name":
-            medicine_name,
-
-        "model_family":
-            medicine_report[
-                "selected_model_family"
-            ],
-
-        "order":
-            medicine_report[
-                "order"
-            ],
-
-        "seasonal_order":
-            medicine_report[
-                "seasonal_order"
-            ],
-
-        "rmse":
-            float(
-                metrics["rmse"]
-            ),
-
-        "mae":
-            float(
-                metrics["mae"]
-            ),
-
-        "mape_nonzero_pct":
-            (
-                float(
-                    metrics[
-                        "mape_nonzero_pct"
-                    ]
-                )
-                if metrics[
-                    "mape_nonzero_pct"
-                ]
-                is not None
-                else None
-            ),
-
-        "historical_points":
-            historical_points,
-
-        "forecast_points":
-            forecast_points,
-
-        "forecast_horizon_months":
-            visible_horizon,
-
-        "cumulative_6_month_forecast":
-            round(
-                sum(
-                    point[
-                        "forecast_quantity_dispensed"
-                    ]
-                    for point
-                    in forecast_points
-                ),
-                3,
-            ),
-
-        "inventory":
-            inventory,
-
-        "runtime_data":
-            runtime_data,
-
-        "recommendation":
-            recommendation,
-
-        "development_status":
-            DEVELOPMENT_STATUS,
-
-        "warning":
-            (
-                "The 2021-2025 baseline remains synthetic "
-                "development history. Completed medicine "
-                "dispensing records stored by this system "
-                "are appended automatically by month. "
-                "Forecast dates are generated relative to "
-                "the current system date."
-            ),
-    }

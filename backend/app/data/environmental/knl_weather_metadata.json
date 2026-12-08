@@ -1,0 +1,66 @@
+{
+  "source": "Open-Meteo Historical Weather API",
+  "model": "ECMWF ERA5",
+  "location": "Krus na Ligas reference point",
+  "requested_latitude": 14.64456,
+  "requested_longitude": 121.06284,
+  "start_date": "2023-11-01",
+  "end_date": "2026-10-14",
+  "data_type": "Gridded historical reanalysis",
+  "not_station_measurements": true,
+  "rainfall_note": "Total precipitation used as rainfall proxy",
+  "requests": [
+    {
+      "year": 2023,
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2023-11-01&end_date=2023-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "timezone": "Asia/Manila",
+      "units": {
+        "time": "iso8601",
+        "temperature_2m": "\u00b0C",
+        "relative_humidity_2m": "%",
+        "precipitation": "mm"
+      }
+    },
+    {
+      "year": 2024,
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2024-01-01&end_date=2024-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "timezone": "Asia/Manila",
+      "units": {
+        "time": "iso8601",
+        "temperature_2m": "\u00b0C",
+        "relative_humidity_2m": "%",
+        "precipitation": "mm"
+      }
+    },
+    {
+      "year": 2025,
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2025-01-01&end_date=2025-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "timezone": "Asia/Manila",
+      "units": {
+        "time": "iso8601",
+        "temperature_2m": "\u00b0C",
+        "relative_humidity_2m": "%",
+        "precipitation": "mm"
+      }
+    },
+    {
+      "year": 2026,
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2026-01-01&end_date=2026-10-14&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "timezone": "Asia/Manila",
+      "units": {
+        "time": "iso8601",
+        "temperature_2m": "\u00b0C",
+        "relative_humidity_2m": "%",
+        "precipitation": "mm"
+      }
+    }
+  ]
+}

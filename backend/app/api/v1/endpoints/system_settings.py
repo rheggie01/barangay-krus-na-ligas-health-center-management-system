@@ -460,6 +460,9 @@ def save_role_permissions(
         if str(code).strip()
     }
 
+    if role.name != "DOCTOR" and "DISEASE_CASE_VALIDATE" in requested_codes:
+        raise HTTPException(status_code=400, detail="Disease-case validation is restricted to the Doctor role.")
+
     protected_requested = sorted(
         code
         for code in requested_codes

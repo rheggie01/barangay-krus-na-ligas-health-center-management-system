@@ -11,11 +11,9 @@ from __future__ import annotations
 
 import csv
 import json
-import math
 import random
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import date, datetime, timedelta
-from pathlib import Path
 
 from app.ml.config import (
     CLASSIFICATION_ROWS_PER_YEAR,
@@ -33,7 +31,6 @@ from app.ml.config import (
 
 CLASSIFICATION_FILE = SYNTHETIC_DIR / "disease_classification_2021_2025.csv"
 DISEASE_TIMESERIES_FILE = SYNTHETIC_DIR / "disease_timeseries_2021_2025.csv"
-MEDICINE_CONSUMPTION_FILE = SYNTHETIC_DIR / "medicine_consumption_2021_2025.csv"
 MANIFEST_FILE = REPORTS_DIR / "synthetic_dataset_manifest.json"
 
 
@@ -131,46 +128,6 @@ MONTHLY_DISEASE_WEIGHTS = {
         7: 1.2, 8: 1.1, 9: 1.0, 10: 0.9, 11: 0.9, 12: 0.9,
     },
 }
-
-
-MEDICINE_SCENARIOS = (
-    {
-        "medicine_code": "SYN-MED-001",
-        "medicine_name": "Paracetamol 500 mg Tablet",
-        "base_monthly_demand": 520,
-        "season_phase": 0.0,
-    },
-    {
-        "medicine_code": "SYN-MED-002",
-        "medicine_name": "Oral Rehydration Salts Sachet",
-        "base_monthly_demand": 260,
-        "season_phase": 1.2,
-    },
-    {
-        "medicine_code": "SYN-MED-003",
-        "medicine_name": "Ascorbic Acid 500 mg Tablet",
-        "base_monthly_demand": 410,
-        "season_phase": 2.1,
-    },
-    {
-        "medicine_code": "SYN-MED-004",
-        "medicine_name": "Cetirizine 10 mg Tablet",
-        "base_monthly_demand": 300,
-        "season_phase": 0.8,
-    },
-    {
-        "medicine_code": "SYN-MED-005",
-        "medicine_name": "Amoxicillin 500 mg Capsule",
-        "base_monthly_demand": 215,
-        "season_phase": 2.8,
-    },
-    {
-        "medicine_code": "SYN-MED-006",
-        "medicine_name": "Zinc Sulfate 20 mg Tablet",
-        "base_monthly_demand": 175,
-        "season_phase": 1.7,
-    },
-)
 
 
 def _parse_date(value: str) -> date:
@@ -352,79 +309,9 @@ def write_disease_timeseries(rows: list[dict[str, object]]) -> None:
         writer.writerows(rows)
 
 
-def _month_starts(start: date, end: date) -> list[date]:
-    current = date(start.year, start.month, 1)
-    result: list[date] = []
-
-    while current <= end:
-        result.append(current)
-        if current.month == 12:
-            current = date(current.year + 1, 1, 1)
-        else:
-            current = date(current.year, current.month + 1, 1)
-
-    return result
-
-
-def generate_medicine_consumption(rng: random.Random) -> list[dict[str, object]]:
-    start = _parse_date(START_DATE)
-    end = _parse_date(END_DATE)
-    months = _month_starts(start, end)
-
-    output: list[dict[str, object]] = []
-
-    for month_index, month_start in enumerate(months):
-        year_index = month_start.year - start.year
-        month_angle = (2 * math.pi * (month_start.month - 1)) / 12
-
-        for medicine in MEDICINE_SCENARIOS:
-            seasonal_factor = 1 + 0.18 * math.sin(
-                month_angle + float(medicine["season_phase"])
-            )
-            trend_factor = 1 + 0.025 * year_index
-            noise_factor = max(0.75, rng.gauss(1.0, 0.08))
-
-            quantity = int(
-                round(
-                    float(medicine["base_monthly_demand"])
-                    * seasonal_factor
-                    * trend_factor
-                    * noise_factor
-                )
-            )
-
-            output.append(
-                {
-                    "month_start": month_start.isoformat(),
-                    "medicine_code": medicine["medicine_code"],
-                    "medicine_name": medicine["medicine_name"],
-                    "quantity_dispensed": max(0, quantity),
-                    "data_source": SYNTHETIC_SOURCE,
-                }
-            )
-
-    return output
-
-
-def write_medicine_consumption(rows: list[dict[str, object]]) -> None:
-    fieldnames = [
-        "month_start",
-        "medicine_code",
-        "medicine_name",
-        "quantity_dispensed",
-        "data_source",
-    ]
-
-    with MEDICINE_CONSUMPTION_FILE.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
-
-
 def write_manifest(
     classification_rows: list[dict[str, object]],
     disease_timeseries_rows: list[dict[str, object]],
-    medicine_rows: list[dict[str, object]],
 ) -> None:
     class_distribution = Counter(
         str(row["disease_label"])
@@ -453,10 +340,6 @@ def write_manifest(
             DISEASE_TIMESERIES_FILE.name: {
                 "rows": len(disease_timeseries_rows),
             },
-            MEDICINE_CONSUMPTION_FILE.name: {
-                "rows": len(medicine_rows),
-                "medicine_count": len(MEDICINE_SCENARIOS),
-            },
         },
     }
 
@@ -478,19 +361,14 @@ def main() -> None:
     disease_timeseries_rows = generate_disease_timeseries(classification_rows)
     write_disease_timeseries(disease_timeseries_rows)
 
-    medicine_rows = generate_medicine_consumption(rng)
-    write_medicine_consumption(medicine_rows)
-
     write_manifest(
         classification_rows=classification_rows,
         disease_timeseries_rows=disease_timeseries_rows,
-        medicine_rows=medicine_rows,
     )
 
     print("Synthetic development datasets generated successfully.")
     print(f"Classification rows: {len(classification_rows)}")
     print(f"Disease time-series rows: {len(disease_timeseries_rows)}")
-    print(f"Medicine consumption rows: {len(medicine_rows)}")
     print(f"Output directory: {SYNTHETIC_DIR}")
 
 

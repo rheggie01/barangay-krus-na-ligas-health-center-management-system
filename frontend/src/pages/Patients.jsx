@@ -1,3 +1,5 @@
+import { KRUS_NA_LIGAS_STREETS, streetOptionLabel } from "../utils/knlStreetReference.mjs";
+import { patientCodeDisplay } from "../utils/demoDisplay.js";
 import {
   useCallback,
   useEffect,
@@ -38,27 +40,7 @@ const CITY_NAME = "Quezon City";
    KRUS NA LIGAS STREETS
 ========================================================= */
 
-const KRUS_NA_LIGAS_STREETS = [
-  "Angeles St.",
-  "Baluyot St.",
-  "C.P. Garcia",
-  "E. Ramos St.",
-  "Eugenio St.",
-  "Fernando St.",
-  "Flores St.",
-  "Gonzales St.",
-  "Kabalitang St.",
-  "M. Dela Cruz St.",
-  "Manansala St.",
-  "P. Francisco St.",
-  "Panginiban St.",
-  "Salvador St.",
-  "Santos St.",
-  "T. Fulgencio St.",
-  "Tiburcio St.",
-  "Tiburcio Ext.",
-  "V. Francisco St.",
-];
+
 
 
 /* =========================================================
@@ -227,6 +209,8 @@ function getApiErrorMessage(
       )
       .join(", ");
   }
+
+  if (typeof detail?.message === "string") return detail.message;
 
   if (typeof detail === "string") {
     return detail;
@@ -692,9 +676,20 @@ function Patients() {
       try {
         setSaving(true);
 
-        await createPatient(
-          payload
-        );
+        try {
+          await createPatient(payload);
+        } catch (err) {
+          const detail = err?.response?.data?.detail;
+          if (err?.response?.status !== 409 || detail?.code !== "PATIENT_DUPLICATE_REVIEW") throw err;
+          const reviewed = window.confirm(
+            "A possible matching patient exists. Only continue if you have already checked the patient registry and verified that this is a different person. Otherwise cancel and review the existing record. Continue with a distinct patient?"
+          );
+          if (!reviewed) {
+            setError(detail.message);
+            return;
+          }
+          await createPatient(payload, true);
+        }
 
         resetForm();
 
@@ -1188,7 +1183,7 @@ function Patients() {
                   KRUS_NA_LIGAS_STREETS.map(
                     (street) => ({
                       value: street,
-                      label: street,
+                      label: streetOptionLabel(street),
                     })
                   )
                 }
@@ -1627,7 +1622,7 @@ function Patients() {
                         <td>
 
                           <span className="patients-code">
-                            {patient.patient_code}
+                            {patientCodeDisplay(patient.patient_code)}
                           </span>
 
                         </td>

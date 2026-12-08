@@ -1,0 +1,88 @@
+{
+  "source": "Open-Meteo Historical Weather API",
+  "source_url": "https://open-meteo.com/en/docs/historical-weather-api",
+  "model": "ECMWF ERA5",
+  "requested_latitude": 14.64456,
+  "requested_longitude": 121.06284,
+  "timezone": "Asia/Manila",
+  "start_date": "2021-01-01",
+  "end_date": "2026-11-30",
+  "retrieved_at": "2026-12-08T15:18:39.323406+00:00",
+  "hourly_records": 51840,
+  "daily_records": 2160,
+  "monthly_records": 71,
+  "missing_hourly_records": 0,
+  "requests": [
+    {
+      "year": 2021,
+      "start_date": "2021-01-01",
+      "end_date": "2021-12-31",
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2021-01-01&end_date=2021-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5&temperature_unit=celsius&precipitation_unit=mm",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "hourly_records": 8760,
+      "raw_file": "era5_raw_2021.json",
+      "sha256": "2565aa9216e96d8c24dd6c98eabdd39ec64e2b08309141ecb65dc21bee45f473"
+    },
+    {
+      "year": 2022,
+      "start_date": "2022-01-01",
+      "end_date": "2022-12-31",
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2022-01-01&end_date=2022-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5&temperature_unit=celsius&precipitation_unit=mm",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "hourly_records": 8760,
+      "raw_file": "era5_raw_2022.json",
+      "sha256": "d82063a1cc389f2d2dd627f196f527e5f24bc6435e353e58ecf15fead089c3fd"
+    },
+    {
+      "year": 2023,
+      "start_date": "2023-01-01",
+      "end_date": "2023-12-31",
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2023-01-01&end_date=2023-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5&temperature_unit=celsius&precipitation_unit=mm",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "hourly_records": 8760,
+      "raw_file": "era5_raw_2023.json",
+      "sha256": "208ba888d33d1be1938e10bba20c9acb6e3719e45032b0726ea6979b888d3b5b"
+    },
+    {
+      "year": 2024,
+      "start_date": "2024-01-01",
+      "end_date": "2024-12-31",
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2024-01-01&end_date=2024-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5&temperature_unit=celsius&precipitation_unit=mm",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "hourly_records": 8784,
+      "raw_file": "era5_raw_2024.json",
+      "sha256": "a1a62cfc514a3a2aa7e3d1cf445fe75f2ba6704c5c630c3e21483b55e428c225"
+    },
+    {
+      "year": 2025,
+      "start_date": "2025-01-01",
+      "end_date": "2025-12-31",
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2025-01-01&end_date=2025-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5&temperature_unit=celsius&precipitation_unit=mm",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "hourly_records": 8760,
+      "raw_file": "era5_raw_2025.json",
+      "sha256": "c974f37e7ceaa2d0dc9980662564d29641daa25340c04b5ea9dbd1243475e84a"
+    },
+    {
+      "year": 2026,
+      "start_date": "2026-01-01",
+      "end_date": "2026-11-30",
+      "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.64456&longitude=121.06284&start_date=2026-01-01&end_date=2026-11-30&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation&timezone=Asia%2FManila&models=era5&temperature_unit=celsius&precipitation_unit=mm",
+      "grid_latitude": 14.75,
+      "grid_longitude": 121.0,
+      "hourly_records": 8016,
+      "raw_file": "era5_raw_2026.json",
+      "sha256": "ff69ee4a5c4149959d9ffa6515c848c4bd8332fcfcc35848c5f8a606645c54a2"
+    }
+  ],
+  "files": {
+    "knl_weather_hourly_2021_2026.csv": "9a047c4ebf0510e2293665fe1ae3cf653c28548120e534cd8fba57a1c493de4a",
+    "knl_weather_daily_2021_2026.csv": "95db2a07283675050798e1f8e9cbb905a21b7ab12ef2c01e2b45bf33a87aaba8",
+    "knl_weather_monthly_2021_2026.csv": "ce56113c166ab3005f12f62bfd138240147738b1e898b77d68ce6f27c7487f5a"
+  }
+}

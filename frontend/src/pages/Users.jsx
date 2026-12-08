@@ -787,8 +787,8 @@ function Users() {
                         will disappear from normal user
                         management and cannot be reactivated
                         through the standard workflow.
-                        Historical clinical, dispensing,
-                        inventory, and audit records remain
+                        Historical clinical, legacy operational,
+                        and audit records remain
                         preserved and attributable.
                       </>
                     )

@@ -1,4 +1,0 @@
-statsmodels
-pandas
-numpy
-joblib

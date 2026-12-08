@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
 from app.models.user import User
+from app.services.clinical_authorization import require_doctor_validation
 
 
 bearer_scheme = HTTPBearer()
@@ -78,6 +79,9 @@ def require_permission(permission_code: str):
             for role in current_user.roles
             for permission in role.permissions
         }
+
+        if permission_code == "DISEASE_CASE_VALIDATE":
+            return require_doctor_validation(current_user)
 
         if permission_code not in user_permissions:
             raise HTTPException(

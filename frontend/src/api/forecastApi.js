@@ -53,58 +53,12 @@ export const getDiseaseForecastCatalog =
   };
 
 
-/* =========================================================
-   MEDICINE DEMAND FORECASTS + RESOURCE ALLOCATION DSS
-========================================================= */
 
-export const getMedicineForecasts =
-  async () => {
-    const response =
-      await api.get(
-        "/forecasts/medicines"
-      );
+export async function getKNLDevelopmentForecasts() {
 
-    return response.data;
-  };
+  const response = await api.get(
+    "/forecasts/knl-development"
+  );
 
-
-export const getMedicineForecast =
-  async (
-    medicineCode
-  ) => {
-    const response =
-      await api.get(
-        `/forecasts/medicines/${medicineCode}`
-      );
-
-    return response.data;
-  };
-
-
-
-/* =========================================================
-   DEVELOPMENT DISEASE -> MEDICINE MAPPING
-========================================================= */
-
-export const getDiseaseMedicineMappings =
-  async ({
-    includeSensitive = null,
-  } = {}) => {
-    const params =
-      includeSensitive === null
-        ? {}
-        : {
-            include_sensitive:
-              includeSensitive,
-          };
-
-    const response =
-      await api.get(
-        "/forecasts/disease-medicine-mappings",
-        {
-          params,
-        }
-      );
-
-    return response.data;
-  };
+  return response.data;
+}

@@ -44,12 +44,13 @@ export const getPatient = async (
 
 
 export const createPatient = async (
-  patientData
+  patientData, reviewedDistinctPatient = false
 ) => {
   const response =
     await api.post(
       "/patients/",
-      patientData
+      patientData,
+      { params: { reviewed_distinct_patient: reviewedDistinctPatient } }
     );
 
   return response.data;

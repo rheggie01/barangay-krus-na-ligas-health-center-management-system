@@ -1,4 +1,5 @@
 from datetime import date, datetime
+import unicodedata
 
 from sqlalchemy import (
     func,
@@ -91,6 +92,46 @@ def generate_patient_code(
 
 
 # =========================================================
+# DUPLICATE REGISTRATION
+# =========================================================
+
+class DuplicatePatientError(ValueError):
+    def __init__(self, *, review_allowed: bool):
+        self.review_allowed = review_allowed
+        super().__init__(
+            "Possible existing patient. Review the patient registry before registering a distinct person."
+            if review_allowed else
+            "An existing patient has matching identity and contact details. Review or update that record instead."
+        )
+
+
+def _identity_text(value):
+    return " ".join(unicodedata.normalize("NFKC", str(value or "")).casefold().split())
+
+
+def _check_duplicate_registration(db, data, reviewed_distinct_patient=False):
+    # Date filter narrows the search; normalized comparison also catches
+    # case and whitespace differences. Includes inactive records.
+    matches = db.scalars(select(Patient).where(
+        Patient.date_of_birth == data.date_of_birth
+    )).all()
+    likely = [row for row in matches if all(
+        _identity_text(getattr(row, field)) == _identity_text(getattr(data, field))
+        for field in ("first_name", "last_name")
+    )]
+    if not likely:
+        return False
+    distinguishing_fields = ("middle_name", "suffix", "sex", "address", "contact_number")
+    # Do not permit an override of an identical identity/contact submission.
+    if any(all(_identity_text(getattr(row, field)) == _identity_text(getattr(data, field))
+               for field in distinguishing_fields) for row in likely):
+        raise DuplicatePatientError(review_allowed=False)
+    if not reviewed_distinct_patient:
+        raise DuplicatePatientError(review_allowed=True)
+    return True
+
+
+# =========================================================
 # CREATE PATIENT
 # =========================================================
 
@@ -98,7 +139,10 @@ def create_patient(
     db: Session,
     data: PatientCreate,
     registered_by: int | None = None,
+    *,
+    reviewed_distinct_patient: bool = False,
 ) -> Patient:
+    reviewed_match = _check_duplicate_registration(db, data, reviewed_distinct_patient)
     patient = Patient(
         patient_code=
             generate_patient_code(db),
@@ -188,6 +232,14 @@ def create_patient(
 
     try:
         db.add(patient)
+        if reviewed_match and registered_by is not None:
+            from app.models.user import User
+            from app.services.audit_log_service import create_audit_log
+            db.flush()
+            create_audit_log(db, action="PATIENT_DUPLICATE_REVIEW_OVERRIDE",
+                             module="PATIENTS", record_id=patient.id,
+                             description="Staff confirmed a distinct patient after likely-match review.",
+                             user=db.get(User, registered_by))
         db.commit()
         db.refresh(patient)
 

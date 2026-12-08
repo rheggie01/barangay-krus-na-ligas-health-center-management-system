@@ -159,3 +159,182 @@
   }
 
 }
+
+/* PHASE 3.6 GEOGRAPHIC ANALYTICS */
+
+.hp-geo-intro {
+  margin-bottom: 16px;
+}
+
+.hp-geo-kicker {
+  color: #0d9488;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+}
+
+.hp-geo-intro h3 {
+  color: #17324f;
+  margin: 8px 0;
+  font-size: 18px;
+}
+
+.hp-geo-intro p {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.hp-geo-metrics {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.hp-geo-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+.hp-geo-metric span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.hp-geo-metric strong {
+  font-size: 25px;
+  color: #17324f;
+}
+
+.hp-geo-privacy {
+  padding: 13px;
+  background: #f8fafc;
+  border: 1px solid #dbe4ee;
+  border-radius: 8px;
+  color: #526578;
+  font-size: 12px;
+  line-height: 1.7;
+  margin-bottom: 15px;
+}
+
+.hp-geo-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hp-geo-legend-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.hp-geo-caption,
+.hp-geo-popup-note {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.hp-geo-ranking {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.hp-geo-ranking h3,
+.hp-geo-insights h3 {
+  margin: 0 0 15px;
+  color: #17324f;
+  font-size: 15px;
+}
+
+.hp-geo-ranking-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.hp-geo-ranking-row:last-child {
+  border-bottom: 0;
+}
+
+.hp-geo-rank-number {
+  flex: 0 0 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  background: #e8f4f1;
+  color: #176b58;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.hp-geo-rank-detail {
+  flex: 1;
+  min-width: 0;
+}
+
+.hp-geo-rank-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #17324f;
+  font-size: 13px;
+}
+
+.hp-geo-rank-track {
+  height: 9px;
+  margin: 9px 0;
+  background: #e2e8f0;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.hp-geo-rank-track > div {
+  height: 100%;
+  border-radius: 5px;
+}
+
+.hp-geo-rank-detail small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.hp-geo-insights {
+  margin-top: 16px;
+  padding: 18px;
+  background: #f0fdfa;
+  border: 1px solid #b8ded9;
+  border-radius: 10px;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.hp-geo-empty {
+  padding: 22px;
+  color: #64748b;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .hp-geo-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hp-geo-metric strong {
+    font-size: 20px;
+  }
+}

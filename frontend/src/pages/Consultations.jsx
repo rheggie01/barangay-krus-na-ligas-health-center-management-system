@@ -1,3 +1,4 @@
+import PredictionExplanation from "../components/PredictionExplanation";
 import {
   useEffect,
   useState,
@@ -1981,6 +1982,10 @@ function Consultations() {
 
                       )}
 
+
+                      <PredictionExplanation
+                        explanation={predictionResult.explanation}
+                      />
 
                       <div className="consultations-prediction-disclaimer">
                         {
