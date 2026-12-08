@@ -1,3 +1,4 @@
+import LiveWeather from "../components/LiveWeather";
 import OutbreakMonitoring from "../components/OutbreakMonitoring";
 import EnvironmentalAnalytics from "../components/EnvironmentalAnalytics";
 import DemographicAnalytics from "../components/DemographicAnalytics";
@@ -34,6 +35,7 @@ import {
 
 import {
   hasPermission,
+  hasPageAccess,
 } from "../utils/permissions";
 
 import "../styles/Dashboard.css";
@@ -187,6 +189,11 @@ function Dashboard() {
       permissions,
       "SURVEILLANCE_VIEW"
     );
+
+  const canViewForecasts = hasPageAccess(
+    user?.roles || [],
+    "forecasts"
+  );
 
   const canValidateDiseaseCases =
     (user?.roles || []).includes("DOCTOR") &&
@@ -641,6 +648,15 @@ function Dashboard() {
 
 
 
+      {/* INDEPENDENT CURRENT WEATHER */}
+
+      {canViewSurveillance && (
+        <LiveWeather
+          compact={canViewForecasts}
+          showForecastLink={canViewForecasts}
+        />
+      )}
+
       {/* DEMOGRAPHIC DISEASE ANALYTICS */}
 
       {canViewSurveillance && (
@@ -657,7 +673,7 @@ function Dashboard() {
 
 
 
-      {canViewSurveillance && (
+      {canViewSurveillance && !canViewForecasts && (
 
         <EnvironmentalAnalytics
           refreshKey={
@@ -669,7 +685,7 @@ function Dashboard() {
 
 
 
-      {canViewSurveillance && (
+      {canViewSurveillance && !canViewForecasts && (
 
         <OutbreakMonitoring
           refreshKey={

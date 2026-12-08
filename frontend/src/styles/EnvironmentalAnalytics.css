@@ -246,3 +246,22 @@
   border: 1px solid #cbd5e1;
   border-radius: 7px;
 }
+
+/* Historical weather date range controls */
+
+.hp-env-local-filters input[type="date"] {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 9px;
+  background: white;
+  color: #17324f;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.hp-env-local-filters > button {
+  align-self: end;
+  min-height: 40px;
+}

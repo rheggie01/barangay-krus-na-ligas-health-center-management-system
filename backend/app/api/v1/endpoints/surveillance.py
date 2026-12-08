@@ -389,6 +389,16 @@ def environmental_analytics(
         max_length=100
     ),
 
+    year: int | None = Query(
+        default=None,
+        ge=2021,
+        le=2026
+    ),
+
+    start_date: date | None = Query(default=None),
+
+    end_date: date | None = Query(default=None),
+
     db: Session = Depends(get_db),
 
     current_user: User = Depends(
@@ -400,7 +410,10 @@ def environmental_analytics(
 
         return get_environmental_analytics(
             db,
-            disease_code=disease_code
+            disease_code=disease_code,
+            year=year,
+            start_date=start_date,
+            end_date=end_date
         )
 
     except ValueError as exc:
@@ -443,4 +456,32 @@ def outbreak_monitoring(
         raise HTTPException(
             status_code=503,
             detail="Historical forecast report unavailable."
+        ) from exc
+
+
+# =====================================================
+# LIVE ENVIRONMENTAL WEATHER MONITORING
+# =====================================================
+
+from app.services.live_weather_service import (
+    get_live_weather,
+)
+
+
+@router.get("/live-weather")
+def live_weather(
+    force_refresh: bool = Query(default=False),
+    current_user: User = Depends(
+        require_permission("SURVEILLANCE_VIEW")
+    ),
+):
+    try:
+        return get_live_weather(
+            force_refresh=force_refresh
+        )
+
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc),
         ) from exc

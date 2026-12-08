@@ -1,3 +1,9 @@
+import LiveWeather from "../components/LiveWeather";
+import EnvironmentalAnalytics from "../components/EnvironmentalAnalytics";
+import OutbreakMonitoring from "../components/OutbreakMonitoring";
+import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../utils/permissions";
+import { useLocation } from "react-router-dom";
 import ForecastReadiness from "../components/ForecastReadiness";
 import { useEffect, useState } from "react";
 
@@ -81,6 +87,32 @@ function ChartPanel({ title, children, note }) {
 }
 
 export default function Forecasts() {
+
+  const { user } = useAuth();
+
+  const location = useLocation();
+
+  const canViewSurveillance = hasPermission(
+    user?.permissions || [],
+    "SURVEILLANCE_VIEW"
+  );
+
+  useEffect(() => {
+
+    if (
+      canViewSurveillance &&
+      location.hash === "#weather-forecast"
+    ) {
+      document.getElementById(
+        "weather-forecast"
+      )?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    }
+
+  }, [location.hash, canViewSurveillance]);
+
 
   const [report, setReport] = useState(null);
 
@@ -790,6 +822,25 @@ export default function Forecasts() {
 
         </>
 
+      )}
+
+
+      {canViewSurveillance && (
+        <>
+
+          <OutbreakMonitoring
+            refreshKey={reload}
+          />
+
+          <section id="weather-forecast">
+            <LiveWeather />
+          </section>
+
+          <EnvironmentalAnalytics
+            refreshKey={reload}
+          />
+
+        </>
       )}
 
     </div>

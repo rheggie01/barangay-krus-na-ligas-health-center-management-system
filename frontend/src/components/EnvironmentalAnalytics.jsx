@@ -1,4 +1,5 @@
 
+
 import { useEffect, useState } from "react";
 
 import {
@@ -62,6 +63,21 @@ export default function EnvironmentalAnalytics({
   refreshKey = 0
 }) {
 
+  const [period, setPeriod] = useState("all");
+
+  const [startDate, setStartDate] =
+    useState("2023-11-01");
+
+  const [endDate, setEndDate] =
+    useState("2026-09-30");
+
+  const [customRange, setCustomRange] = useState({
+    start_date: "2023-11-01",
+    end_date: "2026-09-30"
+  });
+
+  const [rangeError, setRangeError] = useState("");
+
   const [disease, setDisease] =
     useState("DENGUE");
 
@@ -85,7 +101,16 @@ export default function EnvironmentalAnalytics({
     setError("");
     setData(null);
 
-    getEnvironmentalAnalytics(disease)
+    const filters = period === "all"
+      ? {
+          start_date: "2021-01-01",
+          end_date: "2026-11-30"
+        }
+      : period === "custom"
+        ? customRange
+        : { year: Number(period) };
+
+    getEnvironmentalAnalytics(disease, filters)
 
       .then(result => {
         if (active) setData(result);
@@ -114,7 +139,7 @@ export default function EnvironmentalAnalytics({
       active = false;
     };
 
-  }, [disease, refreshKey, reload]);
+  }, [disease, refreshKey, reload, period, customRange]);
 
 
   const selectedFactor = FACTORS.find(
@@ -127,6 +152,8 @@ export default function EnvironmentalAnalytics({
   return (
 
     <section className="hp-env">
+
+
 
       <div className="hp-env-header">
 
@@ -158,6 +185,98 @@ export default function EnvironmentalAnalytics({
 
 
       <div className="hp-env-local-filters">
+
+        <label>
+          Historical Dataset Period
+
+          <select
+            value={period}
+            onChange={event => {
+              setRangeError("");
+              setPeriod(event.target.value);
+            }}
+          >
+            <option value="all">
+              All Available Years (2021-2026)
+            </option>
+
+            {[2021, 2022, 2023, 2024, 2025, 2026].map(year => (
+              <option key={year} value={String(year)}>
+                {year}
+                {year === 2026 ? " (Jan-Nov)" : ""}
+              </option>
+            ))}
+
+            <option value="custom">
+              Custom Date Range
+            </option>
+          </select>
+        </label>
+
+        {period === "custom" && (
+          <>
+            <label>
+              Start Date
+              <input
+                type="date"
+                min="2021-01-01"
+                max="2026-11-30"
+                value={startDate}
+                onChange={event =>
+                  setStartDate(event.target.value)
+                }
+              />
+            </label>
+
+            <label>
+              End Date
+              <input
+                type="date"
+                min="2021-01-01"
+                max="2026-11-30"
+                value={endDate}
+                onChange={event =>
+                  setEndDate(event.target.value)
+                }
+              />
+            </label>
+
+            <button
+              type="button"
+              className="app-button app-button-secondary"
+              onClick={() => {
+                if (
+                  !startDate ||
+                  !endDate ||
+                  startDate > endDate ||
+                  startDate < "2021-01-01" ||
+                  endDate > "2026-11-30"
+                ) {
+                  setRangeError(
+                    "Select a valid available date range."
+                  );
+                  return;
+                }
+
+                setRangeError("");
+
+                setCustomRange({
+                  start_date: startDate,
+                  end_date: endDate
+                });
+              }}
+            >
+              Apply Date Range
+            </button>
+          </>
+        )}
+
+        {rangeError && (
+          <p role="alert" className="hp-env-error">
+            {rangeError}
+          </p>
+        )}
+
 
         <label>
 
@@ -254,7 +373,14 @@ export default function EnvironmentalAnalytics({
 
             <span>{data.weather_months} weather months</span>
 
-            <span>{data.sample_size} matched months</span>
+            <span>{data.sample_size} correlation-eligible months</span>
+
+            <span>{data.weather_days} weather days</span>
+
+            <span>
+              {data.excluded_correlation_months}
+              {" "}excluded correlation months
+            </span>
 
           </div>
 
@@ -262,31 +388,54 @@ export default function EnvironmentalAnalytics({
           <div className="hp-env-metrics">
 
             <Metric
-              label="Average Monthly Temperature"
+              label="Average Temperature"
               value={`${data.average_temperature} \u00B0C`}
-              note="Mean of monthly averages"
+              note="Mean of daily observations"
             />
 
             <Metric
               label="Accumulated Precipitation"
               value={`${data.total_rainfall.toLocaleString()} mm`}
-              note="Complete weather months"
+              note="Selected observation period"
             />
 
             <Metric
-              label="Average Monthly Humidity"
+              label="Average Humidity"
               value={`${data.average_humidity}%`}
-              note="Mean of monthly averages"
+              note="Mean of daily observations"
             />
 
             <Metric
               label="Recorded Validated Cases"
-              value={data.total_reported_cases.toLocaleString()}
+              value={
+                data.missing_case_months === data.weather_months
+                  ? "No records"
+                  : data.total_reported_cases.toLocaleString()
+              }
               note={data.disease_name}
             />
 
           </div>
 
+
+          {data.sample_size === 0 && (
+            <div className="hp-env-notice">
+              <strong>No correlation-eligible disease observations</strong>
+              <p>
+                Weather information remains available.
+                Missing records do not mean zero cases.
+                Partial periods may contain recorded cases
+                but remain ineligible for monthly correlation.
+              </p>
+            </div>
+          )}
+
+          <p className="hp-env-caption">
+            Recorded disease dates:
+            {" "}{data.first_case_date || "Unavailable"}
+            {" to "}{data.last_case_date || "Unavailable"}.
+            Reporting completeness remains unverified.
+          </p>
 
           <div className="hp-env-chart-card">
 
@@ -329,7 +478,19 @@ export default function EnvironmentalAnalytics({
                     width={65}
                   />
 
-                  <Tooltip />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      value == null
+                        ? "Unavailable"
+                        : Number(value).toLocaleString(
+                            "en-PH",
+                            {
+                              maximumFractionDigits: 2
+                            }
+                          ),
+                      name
+                    ]}
+                  />
 
                   <Legend />
 
@@ -360,6 +521,8 @@ export default function EnvironmentalAnalytics({
               Left axis: recorded case counts.
               Right axis: environmental observations.
               Missing case months are not treated as zero.
+              Partial months may be displayed for the selected
+              period but are excluded from Pearson correlation.
             </p>
 
           </div>
@@ -375,7 +538,7 @@ export default function EnvironmentalAnalytics({
 
               {data.disease_name}
               {" | "}
-              {data.sample_size} matched months
+              {data.sample_size} correlation-eligible months
 
             </p>
 
@@ -476,7 +639,7 @@ export default function EnvironmentalAnalytics({
             {data.peak_case_month && (
 
               <p>
-                Peak recorded month:
+                Peak correlation-eligible month:
                 {" "}
                 <strong>
                   {data.peak_case_month.month}
@@ -530,8 +693,7 @@ export default function EnvironmentalAnalytics({
             </p>
 
             <p>
-              Weather-enhanced forecasting:
-              Not yet integrated.
+              Historical correlation results do not retrain or automatically update the existing forecasting models.
             </p>
 
           </div>

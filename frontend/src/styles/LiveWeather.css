@@ -1,0 +1,264 @@
+.hp-weather {
+  margin: 0 0 22px;
+  padding: 20px;
+  border: 1px solid #b8ded9;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #17324f;
+  min-width: 0;
+}
+
+.hp-weather-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.hp-weather-kicker {
+  color: #0d9488;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+}
+
+.hp-weather-header h3 {
+  margin: 7px 0;
+  font-size: 21px;
+}
+
+.hp-weather-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.hp-weather-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.hp-weather-badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hp-weather-badge-stale {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.hp-weather-metrics {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.hp-weather-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 17px;
+  border: 1px solid #dbe7e6;
+  border-radius: 10px;
+  background: #f0fdfa;
+}
+
+.hp-weather-metric span {
+  font-size: 13px;
+  color: #475569;
+}
+
+.hp-weather-metric strong {
+  font-size: 26px;
+  color: #17324f;
+}
+
+.hp-weather-metric small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.hp-weather-forecast {
+  margin-bottom: 16px;
+}
+
+.hp-weather-forecast h4 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.hp-weather-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.hp-weather-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.hp-weather-table th {
+  background: #f1f5f9;
+  color: #17324f;
+  font-weight: 600;
+}
+
+.hp-weather-table th,
+.hp-weather-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.hp-weather-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.hp-weather-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.hp-weather-source {
+  padding: 14px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.hp-weather-source p {
+  margin: 4px 0;
+}
+
+.hp-weather-source a {
+  color: #0f766e;
+  text-decoration: underline;
+}
+
+.hp-weather-caption {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.hp-weather-warning,
+.hp-weather-notice {
+  padding: 13px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  line-height: 1.6;
+  font-size: 12px;
+}
+
+.hp-weather-warning {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #854d0e;
+}
+
+.hp-weather-notice {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  margin-bottom: 0;
+}
+
+.hp-weather-warning p,
+.hp-weather-notice p {
+  margin: 5px 0 0;
+}
+
+@media (max-width: 720px) {
+  .hp-weather {
+    padding: 14px;
+  }
+
+  .hp-weather-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hp-weather-metric {
+    padding: 12px;
+  }
+
+  .hp-weather-metric strong {
+    font-size: 21px;
+  }
+}
+
+/* HealthPredict+ compact weather */
+
+.hp-weather-compact {
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.hp-weather-compact .hp-weather-header {
+  margin-bottom: 12px;
+}
+
+.hp-weather-compact .hp-weather-header h3 {
+  font-size: 18px;
+}
+
+.hp-weather-compact .hp-weather-metrics {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hp-weather-compact .hp-weather-metric {
+  padding: 12px;
+  gap: 6px;
+}
+
+.hp-weather-compact .hp-weather-metric strong {
+  font-size: 22px;
+}
+
+.hp-weather-compact .hp-weather-source {
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.hp-weather-detail-link {
+  display: inline-block;
+  margin: 4px 0 14px;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.hp-weather-detail-link:hover {
+  text-decoration: underline;
+}
+
+#weather-forecast {
+  scroll-margin-top: 100px;
+}
+
+@media (max-width: 420px) {
+
+  .hp-weather-compact .hp-weather-metrics {
+    grid-template-columns: 1fr;
+  }
+
+}
